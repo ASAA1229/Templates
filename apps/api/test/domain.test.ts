@@ -226,6 +226,67 @@ describe("template catalog (US-D01, US-D02)", () => {
     const events = await agent.get("/api/audit?action=catalog.lifecycle_change");
     expect(events.body.events).toHaveLength(3);
   });
+
+  const ALL = ["DRAFT", "ACTIVE", "DEPRECATED", "RETIRED"] as const;
+  const ALLOWED: Record<string, string[]> = {
+    DRAFT: ["ACTIVE", "RETIRED"],
+    ACTIVE: ["DRAFT", "DEPRECATED", "RETIRED"],
+    DEPRECATED: ["ACTIVE", "RETIRED"],
+    RETIRED: [],
+  };
+
+  /** Moves a fresh item into `state` through allowed transitions only; returns its id and current row version. */
+  async function itemIn(state: (typeof ALL)[number], slug: string) {
+    const created = await agent.post("/api/catalog", { ...base, slug });
+    const id = created.body.item.id as string;
+    let version = 1;
+    const path: Record<string, string[]> = {
+      DRAFT: [],
+      ACTIVE: ["ACTIVE"],
+      DEPRECATED: ["ACTIVE", "DEPRECATED"],
+      RETIRED: ["RETIRED"],
+    };
+    for (const step of path[state]!) {
+      const moved = await agent.patch(`/api/catalog/${id}`, { lifecycle: step, expectedVersion: version });
+      expect(moved.status).toBe(200);
+      version += 1;
+    }
+    return { id, version };
+  }
+
+  it("covers every lifecycle transition pair: allowed ones audit, invalid ones return 400 with a field error", async () => {
+    let allowedCount = 0;
+    for (const from of ALL) {
+      for (const to of ALL) {
+        if (from === to) continue;
+        const { id, version } = await itemIn(from, `lc-${from}-${to}`.toLowerCase());
+        const before = await h.ctx.prisma.auditEvent.count({ where: { action: "catalog.lifecycle_change" } });
+        const response = await agent.patch(`/api/catalog/${id}`, { lifecycle: to, expectedVersion: version });
+        const after = await h.ctx.prisma.auditEvent.count({ where: { action: "catalog.lifecycle_change" } });
+        if (ALLOWED[from]!.includes(to)) {
+          allowedCount += 1;
+          expect(response.status, `${from}->${to}`).toBe(200);
+          expect(response.body.item.lifecycle).toBe(to);
+          expect(after - before, `${from}->${to} audit`).toBe(1);
+        } else {
+          expect(response.status, `${from}->${to}`).toBe(400);
+          expect(response.body.error.fields.lifecycle, `${from}->${to}`).toBeTruthy();
+          expect(after - before).toBe(0);
+        }
+      }
+    }
+    expect(allowedCount).toBe(7);
+  });
+
+  it("records from/to lifecycle in the audit metadata", async () => {
+    const { id, version } = await itemIn("ACTIVE", "lc-audit-meta");
+    await agent.patch(`/api/catalog/${id}`, { lifecycle: "DEPRECATED", expectedVersion: version });
+    const event = await h.ctx.prisma.auditEvent.findFirst({
+      where: { action: "catalog.lifecycle_change", targetId: id },
+      orderBy: { at: "desc" },
+    });
+    expect(event?.metadata).toMatchObject({ lifecycle: { from: "ACTIVE", to: "DEPRECATED" } });
+  });
 });
 
 describe("audit log reader", () => {
