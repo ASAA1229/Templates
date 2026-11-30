@@ -204,6 +204,28 @@ describe("template catalog (US-D01, US-D02)", () => {
     const audit = await agent.get("/api/audit?action=catalog.trust_change");
     expect(audit.body.events).toHaveLength(1);
   });
+
+  it("enforces lifecycle transitions and audits each change", async () => {
+    const created = await agent.post("/api/catalog", { ...base, slug: "lifecycle-demo" });
+    const id = created.body.item.id;
+    const patch = (lifecycle: string, expectedVersion: number) =>
+      agent.patch(`/api/catalog/${id}`, { lifecycle, expectedVersion });
+
+    expect((await patch("ACTIVE", 1)).status).toBe(200);
+    expect((await patch("DEPRECATED", 2)).status).toBe(200);
+    const backToDraft = await patch("DRAFT", 3);
+    expect(backToDraft.status).toBe(400);
+    expect(backToDraft.body.error.fields.lifecycle).toMatch(/DEPRECATED to DRAFT/);
+    expect((await patch("RETIRED", 3)).status).toBe(200);
+    const revive = await patch("ACTIVE", 4);
+    expect(revive.status).toBe(400);
+    expect(revive.body.error.fields.lifecycle).toMatch(/terminal/);
+    // Same-state updates remain allowed so retired items can still be annotated.
+    expect((await agent.patch(`/api/catalog/${id}`, { description: "Archived", expectedVersion: 4 })).status).toBe(200);
+
+    const events = await agent.get("/api/audit?action=catalog.lifecycle_change");
+    expect(events.body.events).toHaveLength(3);
+  });
 });
 
 describe("audit log reader", () => {
