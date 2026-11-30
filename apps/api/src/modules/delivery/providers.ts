@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { promisify } from "node:util";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { branchNameProblem } from "@asaa/contracts";
@@ -48,6 +50,7 @@ export interface DeploymentProvider extends ProviderDescriptor {
 }
 
 export const REPOSITORY_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,59}$/;
+const execFileAsync = promisify(execFile);
 const PROJECT_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9-]{1,19}$/;
 
 /** Planned external adapters are listed for discovery but unavailable until an owner-approved adapter exists. */
@@ -125,6 +128,84 @@ export class LocalRepositoryHost implements RepositoryHostProvider {
     } catch (error) {
       await rm(staging, { recursive: true, force: true });
       throw error;
+    }
+  }
+}
+
+/**
+ * Real-git, zero-cost "remote": a bare repository under <deliveryDir>/bare-repositories/<name>.git. The handoff is
+ * built as a normal local repository, pushed into the bare repository with real `git push`, then verified
+ * (branch tip equals the commit, tree lists every file, `git fsck --strict` passes). Nothing leaves this machine.
+ */
+export class LocalBareRepositoryHost implements RepositoryHostProvider {
+  readonly id = "local-bare-git";
+  readonly label = "Local bare Git remote";
+  readonly external = false;
+  readonly available = true;
+  readonly note =
+    "Pushes the project into a bare Git repository on this machine and verifies the pushed commit and objects. Nothing is sent to any network host.";
+  private readonly root: string;
+  private readonly staging: string;
+  private readonly work: LocalRepositoryHost;
+
+  constructor(
+    deliveryDir: string,
+    private readonly gitExecutable: string,
+    private readonly gitTimeoutMs: number,
+  ) {
+    this.root = path.join(deliveryDir, "bare-repositories");
+    this.staging = path.join(deliveryDir, ".bare-staging");
+    this.work = new LocalRepositoryHost(this.staging, gitExecutable, gitTimeoutMs);
+  }
+
+  private async git(cwd: string, args: string[]): Promise<string> {
+    const { stdout } = await execFileAsync(
+      this.gitExecutable,
+      ["-c", "core.hooksPath=", "-c", "commit.gpgSign=false", ...args],
+      {
+        cwd,
+        timeout: this.gitTimeoutMs,
+        maxBuffer: 8 * 1024 * 1024,
+        env: {
+          PATH: process.env.PATH ?? "",
+          SystemRoot: process.env.SystemRoot ?? "",
+          HOME: this.staging,
+          USERPROFILE: this.staging,
+          XDG_CONFIG_HOME: this.staging,
+          GIT_TERMINAL_PROMPT: "0",
+          GIT_CONFIG_NOSYSTEM: "1",
+        },
+      },
+    ).catch((error: { stderr?: string }) => {
+      throw notEligible(`git ${args[0]} failed: ${String(error.stderr ?? "").slice(0, 300)}`);
+    });
+    return stdout;
+  }
+
+  async createRepository(input: Parameters<RepositoryHostProvider["createRepository"]>[0]) {
+    if (!REPOSITORY_NAME_PATTERN.test(input.name))
+      throw notEligible("Use a lowercase repository name (2-60 characters).");
+    await mkdir(this.root, { recursive: true });
+    await mkdir(this.staging, { recursive: true });
+    const bare = path.join(this.root, `${input.name}.git`);
+    if (await lstat(bare).catch(() => null)) throw notEligible(`A repository named "${input.name}" already exists.`);
+    const built = await this.work.createRepository(input);
+    try {
+      await this.git(this.root, ["init", "--bare", "--quiet", `--initial-branch=${input.defaultBranch}`, bare]);
+      await this.git(built.location, ["push", "--quiet", bare, `HEAD:refs/heads/${input.defaultBranch}`]);
+      const tip = (await this.git(bare, ["rev-parse", `refs/heads/${input.defaultBranch}`])).trim();
+      if (tip !== built.commit)
+        throw notEligible("Verification failed: the pushed branch tip does not match the commit.");
+      const files = (await this.git(bare, ["ls-tree", "-r", "--name-only", tip])).split("\n").filter(Boolean);
+      if (files.length !== input.files.length)
+        throw notEligible(`Verification failed: ${files.length} files pushed, expected ${input.files.length}.`);
+      await this.git(bare, ["fsck", "--strict", "--no-progress"]);
+      return { location: bare, commit: tip, defaultBranch: input.defaultBranch, fileCount: files.length };
+    } catch (error) {
+      await rm(bare, { recursive: true, force: true });
+      throw error;
+    } finally {
+      await rm(built.location, { recursive: true, force: true });
     }
   }
 }

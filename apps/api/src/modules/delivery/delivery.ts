@@ -18,6 +18,7 @@ import { loadProjectAccess } from "../projects/projects.js";
 import { detectGitDir, GitClient } from "../workspace/git.js";
 import {
   LocalDeploymentTarget,
+  LocalBareRepositoryHost,
   LocalRepositoryHost,
   PLANNED_EXTERNAL_PROVIDERS,
   type DeploymentProvider,
@@ -55,6 +56,7 @@ export function defaultDeliveryProviders(ctx: AppContext): DeliveryProviders {
   return {
     repositoryHosts: [
       new LocalRepositoryHost(ctx.config.DELIVERY_DIR, ctx.config.GIT_EXECUTABLE, ctx.config.GIT_TIMEOUT_MS),
+      new LocalBareRepositoryHost(ctx.config.DELIVERY_DIR, ctx.config.GIT_EXECUTABLE, ctx.config.GIT_TIMEOUT_MS),
     ],
     deployments: [new LocalDeploymentTarget(ctx.config.DELIVERY_DIR)],
   };
