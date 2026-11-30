@@ -65,6 +65,12 @@ def _memory_bytes() -> dict[str, Any] | None:
 
 
 def _filesystem_root() -> dict[str, int] | None:
+    if not hasattr(os, "statvfs"):  # non-POSIX dev hosts (e.g. Windows running fixture tests)
+        try:
+            usage = shutil.disk_usage(os.path.abspath(os.sep))
+        except OSError:
+            return None
+        return {"total_bytes": usage.total, "available_bytes": usage.free, "used_bytes": usage.used}
     try:
         stat = os.statvfs(os.path.abspath(os.sep))
     except OSError:
