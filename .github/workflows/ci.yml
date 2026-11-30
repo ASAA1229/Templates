@@ -52,6 +52,8 @@ jobs:
         run: npm run db:deploy
       - name: Validate (format, lint, typecheck, unit + integration tests, build)
         run: npm run validate
+      - name: Web bundle performance budget
+        run: npm run perf:budget
       - name: Smoke test built application
         run: npm run smoke
       - name: Template certification (manifest, license, dependencies, secrets, dry-run, integrity)
