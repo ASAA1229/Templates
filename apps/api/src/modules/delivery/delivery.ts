@@ -154,8 +154,14 @@ export function deliveryRouter(ctx: AppContext, providers: DeliveryProviders = d
 
   const projectIdOf = (req: Request) => String(req.params.projectId);
 
-  router.get("/providers", authorize(ctx, "delivery:request"), (_req, res) => {
-    res.json({ providers: providerViews(providers) });
+  router.get("/providers", authorize(ctx, "delivery:request"), async (req, res, next) => {
+    try {
+      // Same project boundary as every other project-scoped route: strangers learn nothing about this project.
+      await loadProjectAccess(ctx, req.owner!.id, projectIdOf(req), "read");
+      res.json({ providers: providerViews(providers) });
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get("/", authorize(ctx, "project:read"), async (req, res, next) => {
