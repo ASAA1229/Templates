@@ -92,6 +92,15 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Build shared contracts for template generation
         run: npm run build:contracts
+      - name: Package and verify the versioned release archive (tracked files only, SHA-256)
+        run: npm run package:release && npm run verify:release
+      - name: Upload release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package-${{ github.sha }}
+          path: .local/release
+          retention-days: 14
+          if-no-files-found: error
       - name: Generate starters, install dependencies, build and test them
         run: npm run validate:generated
       - name: Upload generated-project validation report

@@ -34,6 +34,8 @@
     "perf:baseline": "node scripts/perf-baseline.mjs",
     "audit:deps": "npm audit --audit-level=high",
     "check:pm": "node scripts/check-package-manager.mjs",
+    "package:release": "node scripts/package-release.mjs",
+    "verify:release": "node scripts/package-release.mjs --verify",
     "db:deploy": "npm run db:deploy -w @asaa/api",
     "tools:manifest": "node scripts/tool-manifest.mjs"
   },
