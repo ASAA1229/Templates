@@ -86,6 +86,28 @@ describe("delivery workflows (D3.12-D3.14)", () => {
     expect(list.body.requests[0]).toMatchObject({ kind: "WORKSPACE_EXPORT", status: "EXECUTED", provider: "download" });
   });
 
+  it("reports GitHub and external deployment as NOT_YET_AVAILABLE and refuses requests that target them", async () => {
+    const { agent } = await account("employee@asaa.test", "EMPLOYEE");
+    const projectId = await generatedProject(agent);
+    const providers = (await agent.get(`/api/projects/${projectId}/delivery/providers`)).body.providers as {
+      id: string;
+      external: boolean;
+      availability: string;
+    }[];
+    const byId = new Map(providers.map((p) => [p.id, p]));
+    expect(byId.get("github")).toMatchObject({ external: true, availability: "NOT_YET_AVAILABLE" });
+    expect(byId.get("external-deploy")).toMatchObject({ availability: "NOT_YET_AVAILABLE" });
+    expect(byId.get("local-git-host")).toMatchObject({ external: false, availability: "AVAILABLE" });
+    const refused = await agent.post(`/api/projects/${projectId}/delivery/requests`, {
+      kind: "REPOSITORY_HANDOFF",
+      target: "delivery-demo",
+      provider: "github",
+    });
+    expect(refused.status).toBe(422);
+    const list = await agent.get(`/api/projects/${projectId}/delivery`);
+    expect(list.body.requests).toEqual([]);
+  });
+
   it("executes repository handoff and deployment only after a management approval", async () => {
     const { agent, user } = await account("employee@asaa.test", "EMPLOYEE");
     const projectId = await generatedProject(agent);
@@ -371,6 +393,12 @@ describe("connectors and operations (D3.20, D3.21)", () => {
     expect(list.body.connectors.map((connector: { id: string }) => connector.id)).toEqual([
       "local-build",
       "local-registry",
+    ]);
+    // Jenkins/Nexus are disabled by default; live use is NOT_YET_AVAILABLE.
+    expect(list.body.connectors.every((c: { availability: string }) => c.availability === "AVAILABLE")).toBe(true);
+    expect(list.body.planned.map((c: { id: string; availability: string }) => [c.id, c.availability])).toEqual([
+      ["jenkins", "DISABLED"],
+      ["nexus", "DISABLED"],
     ]);
     expect((await owner.get("/api/connectors/local-build/health")).body.health.ok).toBe(true);
     const outside = await owner.post("/api/connectors/local-build/builds", { job: "other-job" });

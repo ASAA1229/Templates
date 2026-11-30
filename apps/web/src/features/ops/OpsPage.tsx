@@ -1,4 +1,4 @@
-import type { ConnectorView, OpsOverviewView } from "@asaa/contracts";
+import type { ConnectorView, OpsOverviewView, PlannedConnectorView } from "@asaa/contracts";
 import { useState } from "react";
 import { ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
@@ -40,7 +40,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 /** Management view of operations, integrations and assets (D3.20, D3.21). */
 export function OpsPage() {
   const overview = useResource<{ overview: OpsOverviewView }>("/ops/overview");
-  const connectors = useResource<{ connectors: ConnectorView[] }>("/connectors");
+  const connectors = useResource<{ connectors: ConnectorView[]; planned?: PlannedConnectorView[] }>("/connectors");
   const [health, setHealth] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -206,6 +206,18 @@ export function OpsPage() {
                       <Button size="sm" variant="outline" onClick={() => void trigger(connector)}>
                         Start build
                       </Button>
+                    )}
+                    {connectors.state === "ready" && (connectors.data.planned ?? []).length > 0 && (
+                      <ul className="mt-2 divide-y border-t" aria-label="Disabled integrations">
+                        {(connectors.data.planned ?? []).map((planned) => (
+                          <li key={planned.id} className="py-3 text-sm">
+                            <p className="font-medium">
+                              {planned.label} <Badge>{humanize(planned.availability)}</Badge>
+                            </p>
+                            <p className="text-xs text-muted-foreground">{planned.note}</p>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                     {!connector.revoked && (
                       <Button size="sm" variant="ghost" onClick={() => void revoke(connector)}>

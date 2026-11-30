@@ -165,6 +165,13 @@ export function DeliveryPanel({ projectId }: { projectId: string }) {
               {usable[0].label}: {usable[0].note}
             </p>
           )}
+          {providers
+            .filter((provider) => provider.role === role && provider.availability === "NOT_YET_AVAILABLE")
+            .map((provider) => (
+              <p key={provider.id} className="text-xs text-muted-foreground">
+                {provider.label}: not yet available. {provider.note}
+              </p>
+            ))}
           <Button type="submit" size="sm" variant="outline" disabled={busy || usable.length === 0}>
             Send for approval
           </Button>
