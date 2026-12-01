@@ -126,7 +126,7 @@ describe("container command and isolation selection", () => {
     const fake = dockerAbsent();
     const auto = await chooseIsolation("auto", IMAGE, fake.deps);
     expect(auto).toMatchObject({ mode: "process" });
-    expect(auto.reason).toMatch(/Falling back to process/);
+    expect(auto.reason).toMatch(/NOT_YET_AVAILABLE here. Falling back to process/);
     expect(auto.unavailable).toBeUndefined();
     expect((await chooseIsolation("container", IMAGE, fake.deps)).unavailable).toBe(true);
     expect((await chooseIsolation("process", IMAGE, fake.deps)).mode).toBe("process");
