@@ -15,6 +15,23 @@ import { resolveAssets, type AssetIndex, type AssetVersion } from "./resolver.js
 import { z } from "zod";
 import { requireActiveSector } from "./taxonomy.js";
 
+type LifecycleState = CatalogItem["lifecycle"];
+
+/**
+ * Catalog lifecycle state machine. RETIRED is the archived terminal state. An active item may be pulled back to DRAFT
+ * for re-review, but a deprecated item cannot; a retired item can never be revived (publish a new version instead).
+ */
+export const LIFECYCLE_TRANSITIONS: Record<LifecycleState, readonly LifecycleState[]> = {
+  DRAFT: ["ACTIVE", "RETIRED"],
+  ACTIVE: ["DRAFT", "DEPRECATED", "RETIRED"],
+  DEPRECATED: ["ACTIVE", "RETIRED"],
+  RETIRED: [],
+};
+
+export function isAllowedLifecycleTransition(from: LifecycleState, to: LifecycleState): boolean {
+  return from === to || LIFECYCLE_TRANSITIONS[from].includes(to);
+}
+
 export function catalogView(item: CatalogItem): CatalogItemView {
   return {
     id: item.id,
@@ -219,6 +236,12 @@ export function catalogRouter(ctx: AppContext): Router {
       if (lifecycle === "ACTIVE" && trust !== "TRUSTED") {
         throw validationFailed({ lifecycle: "Only trusted items can be active. Review and trust the source first." });
       }
+      if (!isAllowedLifecycleTransition(current.lifecycle, lifecycle)) {
+        const allowed = [...LIFECYCLE_TRANSITIONS[current.lifecycle]].join(", ") || "none (terminal)";
+        throw validationFailed({
+          lifecycle: `Lifecycle cannot move from ${current.lifecycle} to ${lifecycle}. Allowed: ${allowed}.`,
+        });
+      }
       const result = await ctx.prisma.catalogItem.updateMany({
         where: { id, rowVersion: expectedVersion },
         data: { ...changes, rowVersion: { increment: 1 } },
@@ -229,11 +252,17 @@ export function catalogRouter(ctx: AppContext): Router {
         action:
           changes.trustStatus && changes.trustStatus !== current.trustStatus
             ? "catalog.trust_change"
-            : "catalog.update",
+            : lifecycle !== current.lifecycle
+              ? "catalog.lifecycle_change"
+              : "catalog.update",
         outcome: "SUCCESS",
         targetType: "catalog_item",
         targetId: id,
-        metadata: { fields: Object.keys(changes), trustStatus: { from: current.trustStatus, to: item.trustStatus } },
+        metadata: {
+          fields: Object.keys(changes),
+          trustStatus: { from: current.trustStatus, to: item.trustStatus },
+          lifecycle: { from: current.lifecycle, to: item.lifecycle },
+        },
       });
       res.json({ item: catalogView(item) });
     } catch (error) {
