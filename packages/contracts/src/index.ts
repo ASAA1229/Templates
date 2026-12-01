@@ -1405,12 +1405,19 @@ export interface DeliveryRequestView {
   executedAt: string | null;
 }
 
+/**
+ * Honest availability of an integration. AVAILABLE works today; DISABLED is off by default until an owner
+ * configures it; NOT_YET_AVAILABLE means live use has not been verified or approved (only mocked/fake-server tests exist).
+ */
+export type IntegrationAvailability = "AVAILABLE" | "DISABLED" | "NOT_YET_AVAILABLE";
+
 export interface DeliveryProviderView {
   id: string;
   label: string;
   role: "REPOSITORY_HOST" | "DEPLOYMENT";
   external: boolean;
   available: boolean;
+  availability: IntegrationAvailability;
   note: string;
   environments?: string[];
 }
@@ -1546,6 +1553,14 @@ export const connectorPublishSchema = z.object({
   projectId: z.string().uuid(),
 });
 
+/** An approved integration that is not registered (disabled by default) or has no live adapter yet. */
+export interface PlannedConnectorView {
+  id: "jenkins" | "nexus";
+  label: string;
+  availability: Exclude<IntegrationAvailability, "AVAILABLE">;
+  note: string;
+}
+
 export interface ConnectorView {
   id: string;
   label: string;
@@ -1555,6 +1570,8 @@ export interface ConnectorView {
   revoked: boolean;
   /** Built-in local mock or an owner-configured HTTP endpoint. */
   origin: "local-mock" | "configured";
+  /** Local mocks are AVAILABLE; owner-configured Jenkins/Nexus stay NOT_YET_AVAILABLE for live use until verified. */
+  availability: IntegrationAvailability;
   health: { ok: boolean; status: string; latencyMs: number; detail?: string } | null;
 }
 

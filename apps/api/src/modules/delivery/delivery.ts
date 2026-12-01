@@ -60,6 +60,10 @@ export function defaultDeliveryProviders(ctx: AppContext): DeliveryProviders {
   };
 }
 
+/** Local providers work today; an unregistered external adapter (GitHub, external deploy) is NOT_YET_AVAILABLE. */
+const availabilityOf = (p: { available: boolean }): DeliveryProviderView["availability"] =>
+  p.available ? "AVAILABLE" : "NOT_YET_AVAILABLE";
+
 export function providerViews(providers: DeliveryProviders): DeliveryProviderView[] {
   return [
     ...providers.repositoryHosts.map((p) => ({
@@ -68,6 +72,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: "REPOSITORY_HOST" as const,
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
     })),
     ...providers.deployments.map((p) => ({
@@ -76,6 +81,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: "DEPLOYMENT" as const,
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
       environments: [...p.environments],
     })),
@@ -88,6 +94,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: p.id === "github" ? ("REPOSITORY_HOST" as const) : ("DEPLOYMENT" as const),
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
     })),
   ];
