@@ -32,10 +32,12 @@
     "backup:restore-check": "node scripts/db-backup.mjs restore-check",
     "smoke": "node scripts/smoke.mjs",
     "perf:baseline": "node scripts/perf-baseline.mjs",
+    "perf:budget": "node scripts/bundle-budget.mjs",
     "audit:deps": "npm audit --audit-level=high",
     "check:pm": "node scripts/check-package-manager.mjs",
     "package:release": "node scripts/package-release.mjs",
     "verify:release": "node scripts/package-release.mjs --verify",
+    "check:container": "node scripts/check-container.mjs --self-test && node scripts/check-container.mjs",
     "db:deploy": "npm run db:deploy -w @asaa/api",
     "tools:manifest": "node scripts/tool-manifest.mjs"
   },

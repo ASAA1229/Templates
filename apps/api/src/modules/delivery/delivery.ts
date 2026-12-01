@@ -60,6 +60,10 @@ export function defaultDeliveryProviders(ctx: AppContext): DeliveryProviders {
   };
 }
 
+/** Local providers work today; an unregistered external adapter (GitHub, external deploy) is NOT_YET_AVAILABLE. */
+const availabilityOf = (p: { available: boolean }): DeliveryProviderView["availability"] =>
+  p.available ? "AVAILABLE" : "NOT_YET_AVAILABLE";
+
 export function providerViews(providers: DeliveryProviders): DeliveryProviderView[] {
   return [
     ...providers.repositoryHosts.map((p) => ({
@@ -68,6 +72,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: "REPOSITORY_HOST" as const,
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
     })),
     ...providers.deployments.map((p) => ({
@@ -76,6 +81,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: "DEPLOYMENT" as const,
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
       environments: [...p.environments],
     })),
@@ -88,6 +94,7 @@ export function providerViews(providers: DeliveryProviders): DeliveryProviderVie
       role: p.id === "github" ? ("REPOSITORY_HOST" as const) : ("DEPLOYMENT" as const),
       external: p.external,
       available: p.available,
+      availability: availabilityOf(p),
       note: p.note,
     })),
   ];
@@ -154,8 +161,14 @@ export function deliveryRouter(ctx: AppContext, providers: DeliveryProviders = d
 
   const projectIdOf = (req: Request) => String(req.params.projectId);
 
-  router.get("/providers", authorize(ctx, "delivery:request"), (_req, res) => {
-    res.json({ providers: providerViews(providers) });
+  router.get("/providers", authorize(ctx, "delivery:request"), async (req, res, next) => {
+    try {
+      // Same project boundary as every other project-scoped route: strangers learn nothing about this project.
+      await loadProjectAccess(ctx, req.owner!.id, projectIdOf(req), "read");
+      res.json({ providers: providerViews(providers) });
+    } catch (error) {
+      next(error);
+    }
   });
 
   router.get("/", authorize(ctx, "project:read"), async (req, res, next) => {

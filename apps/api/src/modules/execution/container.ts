@@ -139,7 +139,10 @@ export async function chooseIsolation(
   const probe = await probeDocker(image, deps);
   if (probe.usable) return { mode: "container", reason: probe.reason };
   if (setting === "container") return { mode: "process", reason: probe.reason, unavailable: true };
-  return { mode: "process", reason: `${probe.reason} Falling back to process isolation.` };
+  return {
+    mode: "process",
+    reason: `${probe.reason} Container isolation: NOT_YET_AVAILABLE here. Falling back to process isolation.`,
+  };
 }
 
 export function containerName(jobId: string): string {

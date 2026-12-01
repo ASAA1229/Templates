@@ -91,6 +91,33 @@ describe("RG-04 template certification", () => {
     expect(failedChecks(report, "starter-blank").map((c) => c.id)).toContain("generation-dry-run");
   });
 
+  it("rejects unpinned stack versions and a package.json without a build command (TPL-D06)", async () => {
+    await freshCopy();
+    const manifestPath = path.join(copy, "starter-web-app/1.0.0/manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest.blueprint.frameworks[0].version = "latest";
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+    const pkgPath = path.join(copy, "starter-api-service/1.0.0/files/package.json");
+    const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+    delete pkg.scripts.build;
+    await writeFile(pkgPath, JSON.stringify(pkg, null, 2));
+    const report = await certifyLibrary(copy);
+    expect(failedChecks(report, "starter-web-app").map((c) => c.id)).toContain("supported-stack");
+    expect(failedChecks(report, "starter-api-service").map((c) => c.id)).toContain("build-commands");
+  });
+
+  it("certifies every bundled package on stack and build-command checks and reproduces identical output hashes", async () => {
+    const first = await certifyLibrary(BUNDLED, { lock: await readLock(BUNDLED) });
+    const second = await certifyLibrary(BUNDLED, { lock: await readLock(BUNDLED) });
+    for (const pkg of first.packages) {
+      for (const id of ["supported-stack", "build-commands", "secret-scan", "dependencies", "generation-dry-run"])
+        expect(pkg.checks.find((c) => c.id === id)?.status, `${pkg.id} ${id}`).toBe("pass");
+    }
+    expect(second.packages.map((p) => [p.id, p.outputDigest])).toEqual(
+      first.packages.map((p) => [p.id, p.outputDigest]),
+    );
+  });
+
   it("detects secrets without reporting them", () => {
     const files = new Map<string, Buffer>([
       ["a.txt", Buffer.from("-----BEGIN RSA PRIVATE KEY-----\nabc")],
