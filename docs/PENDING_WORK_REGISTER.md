@@ -31,3 +31,15 @@ Master Requirements Baseline v1.0 remains unchanged. Documentation only: no code
 - Complete template taxonomy coverage and generated-project build/compatibility acceptance as applicable.
 
 The latest observed `new` CI run passed (44729067877), but release remains NO-GO / NOT ACCEPTED. No code, tests, deployment, merge or branch promotion was performed by this documentation refresh.
+
+## Monitoring refresh — 2026-12-02
+
+Current progress estimate: **73.3%** across 15 RG workstreams. CI passed on new head `1e3fafa7` (46723386539).
+
+### Current priority order
+1. Validate live isolated build/test execution with resource, network, filesystem and cleanup boundaries.
+2. Complete manual screen-reader and assistive-technology review; automated axe/reflow evidence is not a substitute.
+3. Run Environment Snapshot on supported native Linux/AIX hosts and validate TXT/JSON plus CMM ICG/ACQ/ISS outputs.
+4. Complete operational backup/restore, monitoring, rollback and owner-approved release procedure.
+5. Verify Jenkins integration; keep paid Nexus paused and do not treat it as a blocker.
+6. Complete owner acceptance; release remains **NO-GO**.
