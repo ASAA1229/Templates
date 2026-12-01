@@ -104,3 +104,17 @@ jobs:
           path: .local/generated-validation/report.json
           retention-days: 14
           if-no-files-found: ignore
+
+  container:
+    name: Container build and static security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Static Dockerfile and .dockerignore checks (pinned base, no secrets, no URL ADD)
+        run: npm run check:container
+      - name: Build the production image (no push, no registry)
+        run: docker build -f deploy/local-prod/Dockerfile -t templates-ci:${{ github.sha }} .
