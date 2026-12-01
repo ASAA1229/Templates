@@ -259,7 +259,10 @@ export async function runInContainer(opts: ContainerRunOptions): Promise<RunResu
   const dir = await mkdtemp(path.join(os.tmpdir(), `${RUN_DIR_PREFIX}c-`));
   const docker = opts.docker ?? {};
   const name = containerName(opts.jobId);
-  const removeContainer = () => dockerCommand(["rm", "-f", name], docker, 10_000).catch(() => undefined);
+  // One shared removal: stop() starts it and the final cleanup awaits the very same call, so the result is never
+  // returned while `docker rm -f` is still in flight (a second concurrent `rm -f` returns early).
+  let removal: Promise<unknown> | undefined;
+  const removeContainer = () => (removal ??= dockerCommand(["rm", "-f", name], docker, 15_000).catch(() => undefined));
   try {
     // The container user (1000) must be able to read the mount even though the host user owns it.
     if (process.platform !== "win32") await chmod(dir, 0o755);
