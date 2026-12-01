@@ -38,3 +38,5 @@ Apply these constraints to existing epics without duplicating them or changing i
 - Preserve template lifecycle, authoring, builder/generation, export, collaboration, security isolation, quality gates and documentation requirements.
 
 The platform's existing epic IDs and evidence remain authoritative; update statuses only after exact-commit tests and review.
+
+Current monitoring reference — 2026-12-02: workstream progress estimate 73.3%; CI passed on new. Live isolation, manual accessibility, native Linux/AIX Environment Snapshot, operations and owner acceptance remain open. See [EPIC_STATUS](EPIC_STATUS.md), [PROJECT_STATUS](PROJECT_STATUS.md), and the [organization monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02.md).
