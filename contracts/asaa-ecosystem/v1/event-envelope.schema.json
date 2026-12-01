@@ -25,6 +25,7 @@
     "subject": {
       "type": "string",
       "maxLength": 200,
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$",
       "description": "Resource the event is about, producer-scoped id, e.g. generation/<uuid>"
     },
     "correlationId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{8,64}$" },
