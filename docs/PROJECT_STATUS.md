@@ -157,3 +157,13 @@ The latest CI result is branch/run-specific. It does not establish manual screen
 The owner confirmed the platform remains internal to ASAA management and employees, zero-cost/local-first until investment, with dummy data where live services are unavailable. Jenkins is in use; paid Nexus integration is intentionally paused and is not a blocker. The offline Linux/AIX Environment Snapshot requirement remains in scope with TXT/JSON reports and CMM ICG/ACQ/ISS context.
 
 This is a requirements reconciliation only. It does not claim new implementation, testing, CI or acceptance evidence and does not change the existing release decision. Refresh exact-commit verification before changing project status.
+
+## Current monitoring snapshot — 2026-12-02
+
+**Progress estimate: 73.3%** (15 RG workstreams: 8 complete locally × 1.00, 6 partial × 0.50, 1 externally blocked × 0.00). Local completion does not equal operational or owner acceptance.
+
+**GitHub evidence:** current new head `1e3fafa763ea501908a942c193ec037d156266fc`. CI succeeded on [run 46723386539](https://github.com/ASAA1229/Templates/actions/runs/46723386539).
+
+**Current posture: NO-GO.** Remaining gates include live execution isolation, manual accessibility/screen-reader review, native Linux/AIX Environment Snapshot acceptance, deployment/recovery and owner acceptance.
+
+**Next work:** preserve the green exact-head CI result; validate isolated execution and native host compatibility; complete operational backup/restore and release gates. Jenkins is in use; paid Nexus remains intentionally paused and is not a blocker. No code or workflow files were changed in this monitoring update.
