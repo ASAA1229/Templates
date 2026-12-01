@@ -121,3 +121,7 @@ All fifteen release gaps (RG-01 to RG-15) have local implementation evidence; se
 Templates remains **NOT ACCEPTED / NO-GO**. The observed `new` CI run passed (44729067877); earlier `dev` CI runs failed and require current-head reruns. Native Linux/AIX, live isolation, manual accessibility and live Jenkins/Nexus evidence remain open.
 
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the dated evidence, outstanding gates and next actions. Workflow results are specific to their recorded run and commit; missing runs are not passes.
+
+## Current monitoring
+
+**Progress estimate:** 73.3% (weighted workstream progress; release remains NO-GO). CI passed on new. Live execution isolation, manual accessibility, native Linux/AIX Environment Snapshot, operations and owner acceptance remain open. Jenkins is in use; paid Nexus is intentionally paused and is not a blocker. See [authoritative project status](docs/PROJECT_STATUS.md) and the [organization monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02.md).
