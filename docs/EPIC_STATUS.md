@@ -53,3 +53,9 @@ Requirements/constraints clarified:
 - Environment Snapshot remains an offline Linux/AIX capability with TXT/JSON reports and CMM ICG/ACQ/ISS context.
 
 These decisions do not upgrade or downgrade any epic's development, test, integration or acceptance state. Existing evidence is preserved; verify the current exact branch commit before changing status.
+
+## Monitoring recalculation — 2026-12-02
+
+**Weighted workstream progress: 73.3%** = 8 complete locally × 1.00 + 6 partial × 0.50 + 1 externally blocked × 0.00, divided by 15 RG workstreams. Local completion is not operational acceptance.
+
+CI passed on new `1e3fafa7` (run 46723386539). Live execution isolation, manual accessibility, native Linux/AIX Environment Snapshot acceptance, operational recovery and owner acceptance remain open. Release remains **NO-GO**.
