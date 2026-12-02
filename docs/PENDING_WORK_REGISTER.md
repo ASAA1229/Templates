@@ -43,3 +43,15 @@ Current progress estimate: **73.3%** across 15 RG workstreams. CI passed on new 
 4. Complete operational backup/restore, monitoring, rollback and owner-approved release procedure.
 5. Verify Jenkins integration; keep paid Nexus paused and do not treat it as a blocker.
 6. Complete owner acceptance; release remains **NO-GO**.
+
+## Monitoring refresh — 2026-12-02 08:18 IST
+
+1. Investigate the high/critical dependency-audit failure on current `new` head `32177eb19287fe74abfd2a80c59288639325eeb0` (run 46732088764). Advisory IDs and affected dependency paths are NOT VERIFIED from the available job summary. Preserve the gate; do not bypass or weaken it.
+2. Re-run the full CI workflow on the exact resulting SHA after separately authorized remediation. The container build/static security checks and generated-project install/build jobs passed in 46732088764.
+3. Treat earlier pass 46723386539 on `1e3fafa763ea501908a942c193ec037d156266fc` as historical to that SHA only.
+4. Complete live isolated build/test execution with resource, network, filesystem, cancellation and cleanup boundaries.
+5. Complete manual screen-reader/assistive-technology review.
+6. Run Environment Snapshot on native Linux/AIX targets; validate TXT/JSON redaction and CMM ICG/ACQ/ISS outputs.
+7. Complete backup/restore, monitoring, rollback and owner-approved release procedure. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. Release remains **NO-GO**.
+
+No source, dependency, workflow or test files were changed.
