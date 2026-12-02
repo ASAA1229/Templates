@@ -167,3 +167,15 @@ This is a requirements reconciliation only. It does not claim new implementation
 **Current posture: NO-GO.** Remaining gates include live execution isolation, manual accessibility/screen-reader review, native Linux/AIX Environment Snapshot acceptance, deployment/recovery and owner acceptance.
 
 **Next work:** preserve the green exact-head CI result; validate isolated execution and native host compatibility; complete operational backup/restore and release gates. Jenkins is in use; paid Nexus remains intentionally paused and is not a blocker. No code or workflow files were changed in this monitoring update.
+
+## Monitoring refresh — 2026-12-02 08:18 IST
+
+**Progress remains 73.3%** (8 complete locally × 1.00, 6 partial × 0.50, 1 externally blocked × 0.00, across 15 RG workstreams). This is scoped workstream progress, not release readiness. No development classifications changed.
+
+**Current branch heads:** `main` `07ec33bf69739abbbd24db906b4b7c65b3e6c75e`; `dev` `088bfe3d293be1bf6cbd2c975aa1512ff61752c6`; `new` `32177eb19287fe74abfd2a80c59288639325eeb0`; `fix` and `test` both `45ece0e63eceea2144d4f663d619525cb6682e72`.
+
+**Exact-head CI:** CI failed on current `new` head in run 46732088764. “Dependency audit (fails on high/critical)” failed; “Container build and static security checks” and “Generated projects install and build” passed. Exact advisory IDs and affected dependency paths are **NOT VERIFIED** from the available job summary. The earlier passing CI run 46723386539 was on older SHA `1e3fafa763ea501908a942c193ec037d156266fc`, not the current head.
+
+**Release remains NO-GO.** Live execution isolation, manual screen-reader/assistive-technology review, native Linux/AIX Environment Snapshot acceptance, TXT/JSON and CMM ICG/ACQ/ISS validation, operational backup/restore/monitoring/rollback and owner acceptance remain open.
+
+Jenkins is in use; paid Nexus remains intentionally paused and is not a blocker. Do not bypass the dependency audit. No source, dependency, workflow or test files were changed. Current organization snapshot: https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02_0818IST.md
