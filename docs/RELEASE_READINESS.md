@@ -1,0 +1,32 @@
+# Templates Release Readiness
+
+**Assessment date:** 2026-12-02 08:18 IST  
+**Branch assessed:** `new`  
+**Current head:** `32177eb19287fe74abfd2a80c59288639325eeb0`  
+**Decision:** **NO-GO / NOT ACCEPTED**
+
+## Current CI evidence
+
+- [CI run 46732088764](https://github.com/ASAA1229/Templates/actions/runs/46732088764) on the current head failed at the high/critical dependency-audit step.
+- Container build and static security checks passed.
+- Generated-project install and build passed.
+- Exact advisory IDs and affected dependency paths are **NOT VERIFIED** from the available job summary.
+- Earlier passing run [46723386539](https://github.com/ASAA1229/Templates/actions/runs/46723386539) tested older SHA `1e3fafa763ea501908a942c193ec037d156266fc`; it does not establish current-head success.
+
+## Mandatory remaining gates
+
+1. Resolve and verify dependency-audit findings without bypassing the high/critical threshold.
+2. Re-run full CI on the exact release-candidate SHA.
+3. Validate live execution isolation, resource/network/filesystem restrictions, cancellation and cleanup.
+4. Complete manual screen-reader and assistive-technology review.
+5. Run Environment Snapshot on supported native Linux/AIX targets; verify TXT/JSON output, redaction and CMM ICG/ACQ/ISS mapping.
+6. Complete backup/restore, monitoring, rollback, operational ownership and owner acceptance.
+
+## Operating constraints
+
+- Internal employee/management use and ₹0/local-first operation remain in force.
+- Jenkins is in use. Paid Nexus integration is intentionally paused and is not a blocker.
+- Local tests and a passing job on an older SHA do not prove current release readiness.
+- No deployment, promotion, paid-service activation or owner release approval is implied.
+
+Current organization-wide evidence: [ASAA1229 monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02_0818IST.md).
