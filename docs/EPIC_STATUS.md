@@ -59,3 +59,14 @@ These decisions do not upgrade or downgrade any epic's development, test, integr
 **Weighted workstream progress: 73.3%** = 8 complete locally × 1.00 + 6 partial × 0.50 + 1 externally blocked × 0.00, divided by 15 RG workstreams. Local completion is not operational acceptance.
 
 CI passed on new `1e3fafa7` (run 46723386539). Live execution isolation, manual accessibility, native Linux/AIX Environment Snapshot acceptance, operational recovery and owner acceptance remain open. Release remains **NO-GO**.
+
+## Monitoring evidence — 2026-12-02 08:18 IST
+
+Weighted workstream progress remains **73.3%** (8 complete locally × 1.00 + 6 partial × 0.50 + 1 externally blocked × 0.00, divided by 15 RG workstreams). Local completion is not operational acceptance.
+
+- Current `new` head `32177eb19287fe74abfd2a80c59288639325eeb0`: CI failed in run 46732088764 at the high/critical dependency audit step.
+- The container build/static security checks and generated-project install/build jobs passed in that run.
+- Earlier CI pass 46723386539 was on older SHA `1e3fafa763ea501908a942c193ec037d156266fc`; it does not establish current-head success.
+- Advisory IDs and affected dependency paths are NOT VERIFIED from the available job summary.
+
+Epic development states remain unchanged. Live isolation, manual accessibility, native Linux/AIX Environment Snapshot, operational recovery and owner acceptance remain open. Release remains **NO-GO**.
