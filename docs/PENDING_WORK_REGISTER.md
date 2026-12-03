@@ -55,3 +55,12 @@ Current progress estimate: **73.3%** across 15 RG workstreams. CI passed on new 
 7. Complete backup/restore, monitoring, rollback and owner-approved release procedure. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. Release remains **NO-GO**.
 
 No source, dependency, workflow or test files were changed.
+
+## Monitoring pending-work update — 2026-12-03
+
+1. Resolve the high-severity transitive `minimatch` findings in `@typescript-eslint/typescript-estree` using a reviewed compatible dependency update; preserve the audit gate.
+2. Re-run dependency audit, formatting, lint, typecheck, unit/integration tests, build, E2E and accessibility on an exact new SHA.
+3. Ensure the certification and Playwright reports are generated and uploaded; their absence in run 46798576128 is **NOT VERIFIED** evidence, not a pass.
+4. Continue live execution isolation/resource/network/filesystem controls, manual screen-reader review, native Linux/AIX Environment Snapshot validation (TXT/JSON and CMM ICG/ACQ/ISS), backup/restore, monitoring, rollback and owner acceptance.
+
+Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker. No dependencies, source, workflow or test files were changed in this monitoring pass.

@@ -70,3 +70,7 @@ Weighted workstream progress remains **73.3%** (8 complete locally × 1.00 + 6 p
 - Advisory IDs and affected dependency paths are NOT VERIFIED from the available job summary.
 
 Epic development states remain unchanged. Live isolation, manual accessibility, native Linux/AIX Environment Snapshot, operational recovery and owner acceptance remain open. Release remains **NO-GO**.
+
+## Epic scoring reconciliation — 2026-12-03
+
+The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.00, six partial × 0.50 and one externally blocked × 0.00. The current CI audit failure does not erase local implementation evidence, but the skipped validation stages are not counted as current CI verification. No epic/workstream classification was upgraded.

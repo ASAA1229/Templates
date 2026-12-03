@@ -30,3 +30,9 @@
 - No deployment, promotion, paid-service activation or owner release approval is implied.
 
 Current organization-wide evidence: [ASAA1229 monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02_0818IST.md).
+
+## Monitoring release-gate reconciliation — 2026-12-03
+
+**Decision: NO-GO.** Exact `new` head `ceb0df17a24f1e9a25f4179011e6fcdc5c9e743f` failed [CI run 46798576128](https://github.com/ASAA1229/Templates/actions/runs/46798576128) at the high/critical dependency audit. The audit identified a high-severity transitive `minimatch` issue (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75). The generated-project install/build and container/static-security jobs passed; core validation and E2E/accessibility stages were skipped. Certification and Playwright report artifacts were not found.
+
+Release requires a reviewed compatible dependency resolution, complete passing validation and generated-project certification, live isolation and native-host evidence, operational recovery and owner acceptance. Do not bypass the audit.
