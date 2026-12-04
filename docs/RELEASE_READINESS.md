@@ -36,3 +36,11 @@ Current organization-wide evidence: [ASAA1229 monitoring report](https://github.
 **Decision: NO-GO.** Exact `new` head `ceb0df17a24f1e9a25f4179011e6fcdc5c9e743f` failed [CI run 46798576128](https://github.com/ASAA1229/Templates/actions/runs/46798576128) at the high/critical dependency audit. The audit identified a high-severity transitive `minimatch` issue (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75). The generated-project install/build and container/static-security jobs passed; core validation and E2E/accessibility stages were skipped. Certification and Playwright report artifacts were not found.
 
 Release requires a reviewed compatible dependency resolution, complete passing validation and generated-project certification, live isolation and native-host evidence, operational recovery and owner acceptance. Do not bypass the audit.
+
+
+
+## Monitoring release-gate reconciliation — 2026-12-04 08:38 IST
+
+**Decision: NO-GO.** Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed [Templates CI run 47025719454](https://github.com/ASAA1229/Templates/actions/runs/47025719454) at the high/critical dependency audit. The log reports one high-severity `minimatch` vulnerability with three associated advisories: GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75. Container/static-security and generated-project install/build jobs passed; migration, core validation, E2E/accessibility and smoke steps were skipped.
+
+Release requires a reviewed compatible dependency resolution and a complete passing exact-SHA validation/certification/E2E/accessibility matrix, live isolation, native Linux/AIX Environment Snapshot evidence, operational recovery and owner acceptance. Do not bypass the audit gate. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
