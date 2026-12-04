@@ -64,3 +64,16 @@ No source, dependency, workflow or test files were changed.
 4. Continue live execution isolation/resource/network/filesystem controls, manual screen-reader review, native Linux/AIX Environment Snapshot validation (TXT/JSON and CMM ICG/ACQ/ISS), backup/restore, monitoring, rollback and owner acceptance.
 
 Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker. No dependencies, source, workflow or test files were changed in this monitoring pass.
+
+
+
+## Monitoring pending-work update — 2026-12-04 08:38 IST
+
+1. Resolve the transitive `minimatch` findings (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75) through a reviewed compatible dependency change; preserve the high/critical audit gate.
+2. Re-run dependency audit, formatting, lint, typecheck, unit/integration tests, migration, build, smoke, template certification, generated-project checks, E2E and accessibility on a new exact SHA.
+3. Complete live isolated build/test execution with resource, network, filesystem, cancellation and cleanup boundaries.
+4. Complete manual screen-reader/assistive-technology review.
+5. Run Environment Snapshot on supported native Linux/AIX targets; validate TXT/JSON output, redaction and CMM ICG/ACQ/ISS mapping.
+6. Complete backup/restore, monitoring, rollback, operational ownership and owner acceptance.
+
+Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed run 47025719454 at dependency audit. Container/static-security and generated-project build jobs passed; core validation and E2E/accessibility were skipped. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. No implementation or dependency changes were made.
