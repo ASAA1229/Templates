@@ -77,3 +77,15 @@ Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker.
 6. Complete backup/restore, monitoring, rollback, operational ownership and owner acceptance.
 
 Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed run 47025719454 at dependency audit. Container/static-security and generated-project build jobs passed; core validation and E2E/accessibility were skipped. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. No implementation or dependency changes were made.
+
+
+## Monitoring pending-work update — 2026-12-06 08:36 IST
+
+1. Review and remediate the high-severity `minimatch` finding in exact-head CI run 47257441267, including GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75. Preserve the high/critical audit gate; do not suppress advisories or bypass the audit.
+2. Rerun the full workflow on the resulting exact SHA. The current run's container build/static-security and generated-project install/build jobs passed, but migrations, format/lint/typecheck/tests/build, performance budget, smoke test, certification dry-run and E2E/accessibility were skipped.
+3. Exercise the isolated container boundary against a live container and verify resource, network and filesystem limits; static Dockerfile checks are not runtime isolation evidence.
+4. Complete manual screen-reader and accessibility acceptance.
+5. Run Environment Snapshot on supported native Linux and AIX targets; verify TXT/JSON output, redaction, CMM ICG/ACQ/ISS mapping and customer Groovy compatibility. CI/unit tests do not establish native AIX acceptance.
+6. Complete operational backup/restore, monitoring, rollback, zero-cost deployment topology, incident ownership and owner-approved RPO/RTO; obtain explicit owner acceptance.
+
+Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker. Progress remains 73.3%; release remains NO-GO. See the [2026-12-06 organization monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-06_0836IST.md).
