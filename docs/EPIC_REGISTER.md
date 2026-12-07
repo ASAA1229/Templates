@@ -40,3 +40,7 @@ Apply these constraints to existing epics without duplicating them or changing i
 The platform's existing epic IDs and evidence remain authoritative; update statuses only after exact-commit tests and review.
 
 Current monitoring reference — 2026-12-02: workstream progress estimate 73.3%; CI passed on new. Live isolation, manual accessibility, native Linux/AIX Environment Snapshot, operations and owner acceptance remain open. See [EPIC_STATUS](EPIC_STATUS.md), [PROJECT_STATUS](PROJECT_STATUS.md), and the [organization monitoring report](https://github.com/ASAA1229/organization/blob/new/reports/ORGANIZATION_MONITORING_2026-12-02.md).
+
+## Monitoring reference — 2026-12-07
+
+Weighted workstream progress remains **73.3%** (eight complete locally × 1.00, six partial × 0.50 and one externally blocked × 0.00, divided by 15). Final documentation-only `new` head before this register refresh: `27d7ace144c41f50bc156b74866fb29841172891`; CI run [47742915086](https://github.com/ASAA1229/Templates/actions/runs/47742915086) failed at the high-severity `minimatch` audit. Container/static-security and generated-project jobs passed; core validation, certification and E2E/accessibility were skipped. No workstream classification changed. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. See [EPIC_STATUS](EPIC_STATUS.md), [PROJECT_STATUS](PROJECT_STATUS.md), [PENDING_WORK_REGISTER](PENDING_WORK_REGISTER.md) and [RELEASE_READINESS](RELEASE_READINESS.md). Release remains NO-GO.
