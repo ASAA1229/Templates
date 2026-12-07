@@ -59,3 +59,9 @@ See the [2026-12-06 organization monitoring report](https://github.com/ASAA1229/
 **Decision: NO-GO.** Exact `new` head `1217d7e6740ae7d76d951634253eac1fee844477` failed CI run [47601809076](https://github.com/ASAA1229/Templates/actions/runs/47601809076) at the high-severity `minimatch` audit. Container build/static-security and generated-project install/build jobs passed. Core format/lint/typecheck/test/build validation, migrations, performance budget, smoke, certification dry-run and E2E/accessibility were skipped (**NOT TESTED** on this head).
 
 Release remains withheld pending reviewed compatible dependency remediation and full exact-SHA CI, live container isolation, manual accessibility, native Linux/AIX Environment Snapshot acceptance, operational backup/restore and rollback, monitoring/incident ownership and explicit owner approval. Do not bypass the audit gate. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. Branch promotion timing remains owner-controlled and is not a blocker.
+
+## Final documentation-head release poll — 2026-12-07 08:53 IST
+
+**Decision: NO-GO.** Final documentation-only `new` head `864b0f7097160315889be367230ee79e3e7ad15c` failed CI run [47742472959](https://github.com/ASAA1229/Templates/actions/runs/47742472959) at the high-severity `minimatch` audit. Container/static-security and generated-project install/build passed. Core validation, migration, performance, smoke, certification dry-run and E2E/accessibility were skipped (**NOT TESTED** on this head).
+
+Release remains withheld pending reviewed compatible remediation and full exact-SHA CI, live isolation, manual accessibility, native Linux/AIX Environment Snapshot acceptance, operational recovery and explicit owner approval. Do not bypass the audit gate.
