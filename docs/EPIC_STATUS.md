@@ -89,3 +89,7 @@ The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.
 ## Epic scoring reconciliation — 2026-12-07 08:53 IST
 
 The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.00, six partial × 0.50 and one externally blocked × 0.00, divided by 15. Exact `new` head `1217d7e6740ae7d76d951634253eac1fee844477` failed CI run 47601809076 at the high-severity `minimatch` audit (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75). Container/static-security and generated-project install/build passed; core validation and E2E/accessibility were skipped. No workstream classification is upgraded by this run; release remains **NO-GO**.
+
+## Final documentation-head evidence — 2026-12-07 08:53 IST
+
+Final documentation-only `new` head `864b0f7097160315889be367230ee79e3e7ad15c` failed CI run 47742472959 at the high-severity `minimatch` audit (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75). Container/static-security and generated-project install/build passed; core validation, migration, certification and E2E/accessibility were skipped. No workstream classification changed; weighted score remains 73.3%. Release remains NO-GO.
