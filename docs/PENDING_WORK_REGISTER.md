@@ -100,3 +100,11 @@ Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker.
 6. Complete backup/restore, monitoring, rollback, zero-cost deployment topology, incident ownership, owner-approved RPO/RTO and explicit owner acceptance.
 
 Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker. Progress remains 73.3%; release remains NO-GO.
+
+## Final documentation-head pending-work update — 2026-12-07 08:53 IST
+
+1. Remediate the high-severity `minimatch` finding on final docs-only head `864b0f7097160315889be367230ee79e3e7ad15c`; run 47742472959 failed job 146376626202 at audit. Preserve GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 in the review.
+2. Rerun the full workflow after reviewed compatible remediation. Container/static-security job 146376626565 and generated-project install/build job 146376626447 passed; migration, core validation, performance, smoke, certification and E2E/accessibility were skipped.
+3. Complete live container isolation, manual accessibility, native Linux/AIX Environment Snapshot, backup/restore, monitoring, rollback, incident ownership and owner acceptance.
+
+Do not suppress advisories or bypass the audit. Progress remains 73.3%; release remains NO-GO.
