@@ -93,3 +93,23 @@ The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.
 ## Final documentation-head evidence — 2026-12-07 08:53 IST
 
 Final documentation-only `new` head `864b0f7097160315889be367230ee79e3e7ad15c` failed CI run 47742472959 at the high-severity `minimatch` audit (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75). Container/static-security and generated-project install/build passed; core validation, migration, certification and E2E/accessibility were skipped. No workstream classification changed; weighted score remains 73.3%. Release remains NO-GO.
+
+## Monitoring reconciliation — 2026-12-11 08:16 IST
+
+**Current branch:** `new`  
+**Exact current head:** `8ff32e2d84ad8daa381e90073b2fa18d11e890b2` (2026-12-07 03:34:51 UTC; `docs(epics): refresh monitoring reference 2026-12-07`).
+
+**Exact-head CI:** [Templates CI run 47743355588](https://github.com/ASAA1229/Templates/actions/runs/47743355588) completed **FAILURE** on this exact SHA (2026-12-07 03:34:54–03:36:34 UTC).
+- Core format/lint/typecheck/test/build job 146379459452 failed at `npm audit --audit-level=high`.
+- One high-severity `minimatch` vulnerability affects versions 7.4.0–11.0.7; advisories: [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), and [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75). The log reports a non-forced `npm audit fix` path; any dependency change still requires normal review and policy gates.
+- Generated-project install/build job 146379459001: **PASS**.
+- Container build/static-security job 146379459195: **PASS**.
+- Migration, core validation, performance budget, smoke test, template certification dry-run and E2E/accessibility steps were **SKIPPED** after the audit failure; these remain **NOT TESTED** on this SHA.
+
+**Weighted workstream progress remains 73.3%**: eight complete locally × 1.00, six partial × 0.50 and one externally blocked × 0.00, divided by 15. Local completion is not release acceptance. **Release remains NO-GO.**
+
+Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `main` head `07ec33bf69739abbbd24db906b4b7c65b3e6c75e`; `new` head `8ff32e2d84ad8daa381e90073b2fa18d11e890b2`. No merge or promotion was performed.
+
+Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
+
+This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
