@@ -19,7 +19,6 @@ All answers were “all of the above”. These selections are candidate requirem
 
 Master Requirements Baseline v1.0 remains unchanged. Documentation only: no code, tests, deployment, merge, paid services or release are authorized.
 
-
 ## Organization verification update — 2026-11-20
 
 - Re-run the Templates CI workflow on the current `dev` head and resolve the observed failures from runs 44589355785 and 44589341247; verify the exact head SHA.
@@ -65,8 +64,6 @@ No source, dependency, workflow or test files were changed.
 
 Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker. No dependencies, source, workflow or test files were changed in this monitoring pass.
 
-
-
 ## Monitoring pending-work update — 2026-12-04 08:38 IST
 
 1. Resolve the transitive `minimatch` findings (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75) through a reviewed compatible dependency change; preserve the high/critical audit gate.
@@ -77,7 +74,6 @@ Jenkins remains in use. Paid Nexus is intentionally paused and is not a blocker.
 6. Complete backup/restore, monitoring, rollback, operational ownership and owner acceptance.
 
 Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed run 47025719454 at dependency audit. Container/static-security and generated-project build jobs passed; core validation and E2E/accessibility were skipped. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker. No implementation or dependency changes were made.
-
 
 ## Monitoring pending-work update — 2026-12-06 08:36 IST
 
@@ -128,3 +124,13 @@ Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `mai
 Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
 
 This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
+
+## Monitoring pending-work correction — 2026-12-11 08:16 IST
+
+1. Review and resolve the high-severity `minimatch` audit on exact documentation head `65605b8ddbff5aec1adbedbbd2a86eac0965eb62` (run 48701525611, core job 149702050098; advisories GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75).
+2. The same run's production container build job 149702049772 failed with seven TypeScript TS2339 errors in `apps/api/src/modules/requirements/requirements.ts` at lines 121, 136, 184, 212, 268, 299 and 326 (missing `projectId` on inferred types). TMP-E01 is now PARTIAL until the mapping/type issue is corrected and a full build passes.
+3. Generated-project install/build job 149702050269 passed. Migration, main validation, performance, smoke, certification and E2E/accessibility remain **NOT TESTED** because the dependency audit failed first.
+4. After separately reviewed remediation and implementation correction, rerun the complete exact-SHA audit, container build, typecheck, lint, unit/integration tests, migrations, performance, smoke, certification, E2E/accessibility, artifact and release checks.
+5. Complete live container isolation, manual accessibility, native Linux/AIX Environment Snapshot, backup/restore, monitoring, rollback and owner acceptance.
+
+Progress is recalculated to **70.0%** (7 complete, 7 partial, 1 blocked / 15). Do not bypass dependency policy or infer acceptance from generated-project success.
