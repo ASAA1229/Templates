@@ -80,7 +80,6 @@ Scores are engineering assessments from the evidence above, not measured perform
 ## Next action
 Observe a GitHub Actions run on the pushed head, obtain owner decisions on topology, RPO/RTO and live connectors, and complete manual accessibility review. Update this file whenever actual work changes status.
 
-
 ---
 
 ## ASAA Master Requirements Baseline v1.0 — 2026-11-14
@@ -88,7 +87,6 @@ Observe a GitHub Actions run on the pushed head, obtain owner decisions on topol
 Approved planning/governance reference for ASAA, Portfolio, JARVIS, Templates and shared ecosystem capabilities. Round 6 (12 consolidation stages) is complete at framework/consolidation level. Individual requirement mapping, reconciliation of the 1,000 discovery answers, repository/runtime evidence, named owners, dependency validation, acceptance criteria, evidence-based gaps and delivery estimates remain pending. Approval does not authorize implementation, testing, deployment, paid services or merges.
 
 See `docs/ASAA_MASTER_REQUIREMENTS_BASELINE.md`, `docs/PROJECT_SCOPE.md` and `docs/EPIC_STATUS.md` for the approved baseline, project scope and epic status register.
-
 
 ## Gap register (RG-01 to RG-15) — 2026-11-14
 
@@ -126,7 +124,6 @@ The coordinator's rerun of `npm run validate` failed at the API typecheck with a
 
 Head at time of writing: `d3dcadb` (test-only: de-flaked job authorization test, longer `node --test` job timeout, 10 s async query timeout for web tests). The RG-06 release lifecycle UI with version pinning, RG-07 authenticated job API with optional Docker boundary, database-backed shared rate limiter, load baseline and reflow/zoom checks documented above are agent-reported and not yet coordinator-verified (status: IMPLEMENTED — NOT FULLY TESTED until the testing phase). The Environment Snapshot (TMP-E10) is IN DEVELOPMENT with uncommitted work and is not documented as done. The coordinator's `npm run validate` rerun (Windows EPERM) is deferred to the test phase; it is not recorded as a product failure. No GitHub Actions run observed (deferred to test phase). Release decision NO-GO (deployment phase items deferred).
 
-
 ## 2026-11-19 CI follow-up
 
 The first post-initialization organization audit inspected GitHub Actions run **44520937403** on `new` at SHA `417e7b1c`. It failed two jobs:
@@ -135,7 +132,6 @@ The first post-initialization organization audit inspected GitHub Actions run **
 - **Generated-project validation:** all 35 generated variants failed because the shared `@asaa/contracts` package had not been built in that separate CI job before invoking the generator. The workflow now runs `npm run build:contracts` before generated validation (commit `c6a64916cfb9139c0b3128a9111e6a0d204d2ea6`).
 
 A rerun was triggered as GitHub Actions run **44524041362** on `new`, SHA `c98d390a`. At the time of this update, both validation jobs were still in progress. The fixes are therefore **implemented; CI verification pending**. Do not mark the reflow or generated-project acceptance as passed until the rerun completes successfully.
-
 
 ## Organization verification update — 2026-11-20
 
@@ -150,7 +146,6 @@ A rerun was triggered as GitHub Actions run **44524041362** on `new`, SHA `c98d3
 The latest CI result is branch/run-specific. It does not establish manual screen-reader acceptance, live isolated-container boundary enforcement, native Linux/AIX execution for Environment Snapshot, live Jenkins/Nexus integration, approved deployment/recovery topology, or owner acceptance. Environment Snapshot native AIX compatibility and CMM ICG/ACQ/ISS output mapping remain unverified on target hosts.
 
 **Release status: NO-GO / NOT ACCEPTED.** Preserve the zero-operating-cost constraint and internal employee/management access boundary unless the owner explicitly changes them.
-
 
 ## Owner requirements reconciliation — 2026-11-27
 
@@ -190,8 +185,6 @@ The certification and Playwright report artifact paths were not produced in this
 
 **Release:** NO-GO. Live execution isolation, assistive-technology review, native Linux/AIX Environment Snapshot acceptance, TXT/JSON and CMM ICG/ACQ/ISS validation, operations/recovery and owner acceptance remain open.
 
-
-
 ## Monitoring reconciliation — 2026-12-04 08:38 IST
 
 **Weighted workstream progress: 73.3% (unchanged).** The 15-workstream calculation remains eight complete locally × 1.00, six partial × 0.50 and one blocked × 0.00, divided by 15. Local completion is not operational acceptance.
@@ -199,7 +192,6 @@ The certification and Playwright report artifact paths were not produced in this
 **Exact assessed branch:** `new` at `8c267ab28a207261f1a945d9908dadcb15cd14b2`. [Templates CI run 47025719454](https://github.com/ASAA1229/Templates/actions/runs/47025719454) failed at the high/critical dependency audit. The log reports one high-severity `minimatch` vulnerability with advisories GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75. Container build/static-security and generated-project install/build jobs passed; database migration, core validation, E2E/accessibility and smoke steps were skipped. The run's artifact listing contained generated-validation and release-package artifacts.
 
 Release remains **NO-GO**. Resolve the transitive dependency with a reviewed compatible change and rerun the complete validation matrix. Live execution isolation, manual accessibility, native Linux/AIX Environment Snapshot, operational recovery and owner acceptance remain open.
-
 
 ## Monitoring reconciliation — 2026-12-06 08:36 IST
 
@@ -240,3 +232,11 @@ Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `mai
 Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
 
 This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
+
+## Monitoring scoring correction — 2026-12-11 08:16 IST
+
+**Current exact documentation head:** `65605b8ddbff5aec1adbedbbd2a86eac0965eb62`. Its exact-head CI run [48701525611](https://github.com/ASAA1229/Templates/actions/runs/48701525611) completed **FAILURE**. In addition to the high-severity `minimatch` audit failure, container build job 149702049772 failed the production image build with seven TypeScript TS2339 errors in `src/modules/requirements/requirements.ts` (lines 121, 136, 184, 212, 268, 299 and 326): `projectId` does not exist on inferred types. This is a concrete build failure, not merely an audit-gated/skipped typecheck. The core validation job 149702050098 also failed at the high-severity `minimatch` audit. Generated-project install/build job 149702050269 completed **SUCCESS**. Migration, core validation, performance, smoke, certification and E2E/accessibility steps were skipped after the audit failure.
+
+The container build failure maps to TMP-E01 (platform foundation/modular API buildability). Reclassify that one workstream from complete locally to partial pending type/build correction and exact-head verification. The updated 15-workstream calculation is **70.0%**: seven complete × 1.00, seven partial × 0.50, one externally blocked × 0.00, divided by 15. This supersedes the prior 73.3% estimate; the 3.3 percentage-point reduction is evidence-driven. Other workstream classifications remain unchanged. Release remains **NO-GO**.
+
+The exact TypeScript findings and dependency audit are implementation/test evidence only; this monitoring update does not modify source code or tests. Remaining work: owner-reviewed compatible `minimatch` remediation, reconcile the seven `projectId` typing errors in the requirements module, then rerun full dependency audit, container build, typecheck, tests, migration, performance, smoke, certification, E2E/accessibility and owner acceptance.
