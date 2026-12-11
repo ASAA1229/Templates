@@ -2,7 +2,7 @@
 
 | ID | Epic | Development | Testing | Integration | Acceptance/release |
 |---|---|---|---|---|---|
-| TMP-E01 | Platform foundation/modular architecture | Implemented locally (RG-01 to RG-15) | Agent-reported validate/smoke/E2E 27/27 green; coordinator rerun of validate failed at api typecheck with Windows EPERM on Prisma engine DLL (inconclusive) | Local only | Not accepted |
+| TMP-E01 | Platform foundation/modular architecture | **PARTIAL** — implementation present; current container build fails | Run 48701525611 job 149702049772: seven TS2339 `projectId` errors in requirements.ts; validation audit failed | Local only; container build failed | Not accepted | Correct typing and rerun full CI |
 | TMP-E02 | Internal access/roles/governance | Implemented locally (roles, MFA, isolation) | Authorization matrix and MFA suites pass locally (agent-reported) | Local only | Not accepted |
 | TMP-E03 | Taxonomy/sectors/divisions | Docs present; 25 demo packages across sectors | Certification 29/29 (agent-reported) | Not assessed | Not accepted |
 | TMP-E04 | Catalog/demo templates/lifecycle | Implemented locally | Lifecycle/certification tests pass locally (agent-reported) | Local only | Not accepted |
@@ -20,13 +20,11 @@ User-reported basic platform completion is retained as a report, not upgraded to
 
 **Reconciled 2026-11-15 (documentation owner):** development, testing, integration and acceptance columns updated to the verified evidence in PROJECT_STATUS.md. Local evidence is not CI evidence (no GitHub Actions run observed; `gh` unauthenticated) and nothing here is CI VERIFIED.
 
-
 ---
 
 ## Discovery expansion — Sets 1–12 (2026-11-19)
 
 All questions in Sets 1–12 were answered “all of the above”. Treat these as candidate requirements for reconciliation, not implementation evidence or a delivery commitment. Preserve TMP-E01–TMP-E11 and their existing evidence/status values. Map applicable additions as sub-epics/features: expanded template categories and industry taxonomy; scratch/import/GitHub/AI/visual authoring; customization and generated outputs; lifecycle/versioning/compatibility; collaboration; AI/JARVIS mini-features; validation and quality; deployment; assets/connectors; and offline Linux/AIX Environment Snapshot. Also map cross-cutting shared architecture, APIs/events, data governance, security/privacy, CI/CD/infrastructure, and quality engineering/testing. No status promotion from questionnaire answers.
-
 
 ## Owner decision alignment — 2026-11-27
 
@@ -64,3 +62,9 @@ Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `mai
 Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
 
 This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
+
+## Epic scoring correction — 2026-12-11 08:16 IST
+
+TMP-E01 Platform foundation/modular architecture is now **PARTIAL** pending correction and verification of the requirements-module build failure. Exact documentation-head CI [48701525611](https://github.com/ASAA1229/Templates/actions/runs/48701525611) failed container build job 149702049772 with seven TypeScript TS2339 errors on `projectId` in `src/modules/requirements/requirements.ts` (lines 121, 136, 184, 212, 268, 299, 326); core validation job 149702050098 separately failed the high-severity `minimatch` audit. Generated-project job 149702050269 passed.
+
+Updated 15-workstream score: **70.0%** = 7 complete × 1.00 + 7 partial × 0.50 + 1 externally blocked × 0.00, divided by 15. This supersedes 73.3%; no other workstream is reclassified. Release remains NO-GO.
