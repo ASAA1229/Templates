@@ -77,3 +77,7 @@ The final documentation-only head at this poll is `52216360443834f2290c935b6f558
 - Generated-project install/build job 149703387187 completed **SUCCESS**.
 
 This confirms the TMP-E01 buildability gap on the final documentation head. The updated score remains **70.0%** (7 complete, 7 partial, 1 externally blocked / 15); release remains **NO-GO**. Do not treat generated-project success as a passing production container build.
+
+## Latest post-update CI poll — 2026-12-11 08:16 IST
+
+The latest documentation head `0ed315a969c67d7ae879f411355701de5706e37c` triggered [run 48702275381](https://github.com/ASAA1229/Templates/actions/runs/48702275381), still **IN PROGRESS** at the last poll. Core validation job 149704583077 had already **FAILED** at the high-severity `minimatch` audit; migration, validation, performance, smoke, certification and E2E/accessibility were skipped. Container build job 149704583069 and generated-project job 149704582636 remained **IN PROGRESS**. The previous exact-head run 48701924389 completed FAILURE with the same audit and seven TypeScript TS2339 `projectId` errors in the requirements module. TMP-E01 remains PARTIAL; progress remains **70.0%**; release remains NO-GO. Do not assume the in-progress jobs passed.
