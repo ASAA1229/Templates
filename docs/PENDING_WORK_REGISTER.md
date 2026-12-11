@@ -134,3 +134,12 @@ This monitoring reconciliation is documentation-only. No source, configuration, 
 5. Complete live container isolation, manual accessibility, native Linux/AIX Environment Snapshot, backup/restore, monitoring, rollback and owner acceptance.
 
 Progress is recalculated to **70.0%** (7 complete, 7 partial, 1 blocked / 15). Do not bypass dependency policy or infer acceptance from generated-project success.
+
+## Final post-correction documentation-head CI — 2026-12-11 08:16 IST
+
+The final documentation-only head at this poll is `52216360443834f2290c935b6f558837adf3adda`. Exact-head run [48701924389](https://github.com/ASAA1229/Templates/actions/runs/48701924389) completed **FAILURE**:
+- Container build job 149703387512 failed the production image build with the same seven TS2339 `projectId` errors in `src/modules/requirements/requirements.ts` at lines 121, 136, 184, 212, 268, 299 and 326.
+- Core validation job 149703387454 failed the high-severity `minimatch` audit (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75); migrations, validation, performance, smoke, certification and E2E/accessibility were skipped.
+- Generated-project install/build job 149703387187 completed **SUCCESS**.
+
+This confirms the TMP-E01 buildability gap on the final documentation head. The updated score remains **70.0%** (7 complete, 7 partial, 1 externally blocked / 15); release remains **NO-GO**. Do not treat generated-project success as a passing production container build.
