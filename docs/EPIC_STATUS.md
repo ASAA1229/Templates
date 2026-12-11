@@ -4,7 +4,7 @@
 
 | Epic | Workstream | Development | Testing | Integration | Acceptance / release | Current note |
 |---|---|---|---|---|---|---|
-| TMP-E01 | Platform foundation and modular architecture | Implemented locally (RG-01 to RG-15) | Agent-reported validate/smoke/E2E 27/27 green; coordinator rerun of validate failed at api typecheck with Windows EPERM on Prisma engine DLL (inconclusive) | Local only | Not accepted | Not CI VERIFIED |
+| TMP-E01 | Platform foundation and modular architecture | **PARTIAL** — local implementation exists; exact-head container build failed | Run 48701525611 job 149702049772: seven TS2339 `projectId` errors in requirements.ts; main validation also audit-failed | Local only; container build failed | Not accepted | Correct typing and rerun full CI |
 | TMP-E02 | Internal access, roles and governance | Implemented locally (roles, MFA, isolation) | Authorization matrix and MFA suites pass locally (agent-reported) | Local only | Not accepted | RG-01/02 |
 | TMP-E03 | Taxonomy, sectors and divisions | Docs present; 25 demo packages across sectors | Certification 29/29 (agent-reported) | Not assessed | Not accepted | Docs foundation |
 | TMP-E04 | Template catalog, demos and lifecycle | Implemented locally | Lifecycle/certification tests pass locally (agent-reported) | Local only | Not accepted | RG-04/05/06 |
@@ -20,13 +20,11 @@
 
 **Reconciled 2026-11-15 (documentation owner):** development, testing, integration and acceptance columns updated to the verified evidence in PROJECT_STATUS.md. Local evidence is not CI evidence (no GitHub Actions run observed; `gh` unauthenticated) and nothing here is CI VERIFIED.
 
-
 ---
 
 ## 2026-11-19 discovery reconciliation
 
 Sets 1–12 are closed. New selections are candidate requirements only; existing development, testing, integration and acceptance statuses remain unchanged until verified evidence is recorded. Pending mapping includes template taxonomy/catalogue, authoring/generation, customization/export, lifecycle/versioning, collaboration, AI/JARVIS mini-features, security/isolation, deployment/connectors, offline Linux/AIX snapshot, and cross-project data/security/DevOps/quality requirements. See [PENDING_WORK_REGISTER.md](PENDING_WORK_REGISTER.md). Current release remains NO-GO.
-
 
 ## Evidence reconciliation — 2026-11-20
 
@@ -42,7 +40,6 @@ Sets 1–12 are closed. New selections are candidate requirements only; existing
 | Release acceptance | Not accepted; NO-GO | Close external, device/host, operations and owner gates |
 
 Do not promote local, agent-reported or fake-server evidence to CI VERIFIED or live-integration status. See [Project Status](PROJECT_STATUS.md) and [Pending Work](PENDING_WORK_REGISTER.md).
-
 
 ## Owner decision update — 2026-11-27
 
@@ -75,12 +72,9 @@ Epic development states remain unchanged. Live isolation, manual accessibility, 
 
 The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.00, six partial × 0.50 and one externally blocked × 0.00. The current CI audit failure does not erase local implementation evidence, but the skipped validation stages are not counted as current CI verification. No epic/workstream classification was upgraded.
 
-
-
 ## Epic scoring reconciliation — 2026-12-04 08:38 IST
 
 The 15-workstream weighted score remains **73.3%**: eight complete locally × 1.00, six partial × 0.50 and one blocked × 0.00, divided by 15. No workstream classification changed. Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed CI run 47025719454 at the high/critical dependency audit; container/static-security and generated-project build jobs passed, while core validation and E2E/accessibility were skipped. Local completion is not release acceptance.
-
 
 ## Epic scoring reconciliation — 2026-12-06 08:36 IST
 
@@ -113,3 +107,9 @@ Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `mai
 Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
 
 This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
+
+## Epic scoring correction — 2026-12-11 08:16 IST
+
+TMP-E01 is reclassified from complete locally to **PARTIAL** because the exact documentation-head CI [48701525611](https://github.com/ASAA1229/Templates/actions/runs/48701525611) independently failed the production container build (job 149702049772) with seven TS2339 errors in `src/modules/requirements/requirements.ts` at lines 121, 136, 184, 212, 268, 299 and 326: inferred types do not expose `projectId`. The core validation job 149702050098 also failed the high-severity `minimatch` audit. Generated-project job 149702050269 passed. This is a confirmed buildability gap, not only a skipped validation job.
+
+The 15-workstream weighted score is now **70.0%**: seven complete × 1.00, seven partial × 0.50 and one externally blocked × 0.00, divided by 15. This supersedes 73.3% (one complete workstream downgraded to partial, −3.3 pp). All other epic/workstream classifications remain unchanged. Release remains **NO-GO**.
