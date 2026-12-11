@@ -37,14 +37,11 @@ Current organization-wide evidence: [ASAA1229 monitoring report](https://github.
 
 Release requires a reviewed compatible dependency resolution, complete passing validation and generated-project certification, live isolation and native-host evidence, operational recovery and owner acceptance. Do not bypass the audit.
 
-
-
 ## Monitoring release-gate reconciliation — 2026-12-04 08:38 IST
 
 **Decision: NO-GO.** Exact `new` head `8c267ab28a207261f1a945d9908dadcb15cd14b2` failed [Templates CI run 47025719454](https://github.com/ASAA1229/Templates/actions/runs/47025719454) at the high/critical dependency audit. The log reports one high-severity `minimatch` vulnerability with three associated advisories: GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75. Container/static-security and generated-project install/build jobs passed; migration, core validation, E2E/accessibility and smoke steps were skipped.
 
 Release requires a reviewed compatible dependency resolution and a complete passing exact-SHA validation/certification/E2E/accessibility matrix, live isolation, native Linux/AIX Environment Snapshot evidence, operational recovery and owner acceptance. Do not bypass the audit gate. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
-
 
 ## Monitoring release-gate reconciliation — 2026-12-06 08:36 IST
 
@@ -85,3 +82,9 @@ Branch comparison `main` → `new`: `new` is 75 commits ahead and 3 behind; `mai
 Remaining work: review compatible `minimatch` remediation and preserve the high-severity audit gate; rerun migration, format/lint/typecheck/tests/build, performance, smoke, template certification and E2E/accessibility on an exact candidate; verify live container isolation/resource limits; complete manual accessibility, native Linux/AIX Environment Snapshot acceptance, backup/restore, monitoring, rollback, incident ownership and owner approval. Jenkins remains in use; paid Nexus is intentionally paused and is not a blocker.
 
 This monitoring reconciliation is documentation-only. No source, configuration, script, workflow, test, dependency, secret or other implementation file was modified by this update.
+
+## Monitoring release-gate correction — 2026-12-11 08:16 IST
+
+**Decision: NO-GO.** Exact documentation-head run [48701525611](https://github.com/ASAA1229/Templates/actions/runs/48701525611) completed **FAILURE**. The high-severity `minimatch` audit failed core job 149702050098; the independent production container build job 149702049772 also failed with seven TypeScript TS2339 errors on `projectId` in `src/modules/requirements/requirements.ts` (lines 121, 136, 184, 212, 268, 299, 326). Generated-project install/build job 149702050269 passed, but does not override the failed container build. Main validation, migrations, performance, smoke, certification and E2E/accessibility were skipped after the audit failure.
+
+TMP-E01 is reclassified PARTIAL; 15-workstream progress is **70.0%** (7 complete, 7 partial, 1 externally blocked). Release remains withheld pending reviewed compatible dependency remediation, requirements-module type/build correction, full exact-head CI, live container isolation, accessibility, native Linux/AIX Environment Snapshot, operational recovery and explicit owner acceptance. Do not bypass the audit or treat generated-project success as release evidence.
