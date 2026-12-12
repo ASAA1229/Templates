@@ -1,4 +1,9 @@
-import { connectorPublishSchema, connectorTriggerSchema, type ConnectorView } from "@asaa/contracts";
+import {
+  connectorPublishSchema,
+  connectorTriggerSchema,
+  type ConnectorView,
+  type PlannedConnectorView,
+} from "@asaa/contracts";
 import { Router, type Request } from "express";
 import type { AppContext } from "../../context.js";
 import {
@@ -58,14 +63,16 @@ export function createConnectorHub(
   ctx: AppContext,
   credentials: CredentialProvider = new EnvCredentialProvider(),
 ): ConnectorHub {
-  const manager = new ConnectorManager(credentials, (event) =>
-    audit(ctx, null, {
-      action: event.action,
-      outcome: event.outcome,
-      targetType: "connector",
-      targetId: event.connectorId,
-      metadata: { actor: event.actor, ...(event.detail ? { detail: event.detail } : {}) },
-    }),
+  const manager = new ConnectorManager(
+    credentials,
+    (event) =>
+      audit(ctx, null, {
+        action: event.action,
+        outcome: event.outcome,
+        targetType: "connector",
+        targetId: event.connectorId,
+        metadata: { actor: event.actor, ...(event.detail ? { detail: event.detail } : {}) },
+      }),
     new PrismaRevocationStore(ctx),
   );
   const info = new Map<string, Registered>();
@@ -121,6 +128,25 @@ export function createConnectorHub(
   return { manager, info };
 }
 
+/** Jenkins and Nexus are disabled by default; configured ones have no verified live use yet. */
+export function plannedConnectors(info: Map<string, unknown>): PlannedConnectorView[] {
+  const disabledNote = (name: string, vars: string) =>
+    `Disabled by default. An owner must set ${vars} and approve the endpoint; ${name} live use is NOT_YET_AVAILABLE.`;
+  return (
+    [
+      ["jenkins", "Jenkins", "CONNECTOR_JENKINS_URL"],
+      ["nexus", "Nexus Repository", "CONNECTOR_NEXUS_URL"],
+    ] as const
+  )
+    .filter(([id]) => !info.has(id))
+    .map(([id, label, vars]) => ({
+      id,
+      label,
+      availability: "DISABLED" as const,
+      note: disabledNote(label, vars),
+    }));
+}
+
 const actorOf = (req: Request): CallOptions => ({
   actor: req.owner!.id,
   approvedBy: req.owner!.id,
@@ -143,6 +169,7 @@ export function connectorsRouter(ctx: AppContext, hub: ConnectorHub = createConn
       scope: described.scope,
       revoked: described.revoked,
       origin: meta.origin,
+      availability: meta.origin === "local-mock" ? "AVAILABLE" : "NOT_YET_AVAILABLE",
       health: null,
     };
   };
@@ -154,7 +181,10 @@ export function connectorsRouter(ctx: AppContext, hub: ConnectorHub = createConn
 
   router.get("/", authorize(ctx, "connector:read"), async (_req, res, next) => {
     try {
-      res.json({ connectors: await Promise.all([...info.keys()].map(describe)) });
+      res.json({
+        connectors: await Promise.all([...info.keys()].map(describe)),
+        planned: plannedConnectors(info),
+      });
     } catch (error) {
       next(error);
     }
@@ -262,13 +292,20 @@ export function connectorsRouter(ctx: AppContext, hub: ConnectorHub = createConn
       } catch (error) {
         await ctx.prisma.deliveryRequest.update({
           where: { id: ledger.id },
-          data: { status: "FAILED", result: { error: error instanceof Error ? error.message.slice(0, 300) : "failed" } },
+          data: {
+            status: "FAILED",
+            result: { error: error instanceof Error ? error.message.slice(0, 300) : "failed" },
+          },
         });
         throw error;
       }
       await ctx.prisma.deliveryRequest.update({
         where: { id: ledger.id },
-        data: { status: "EXECUTED", executedAt: ctx.now(), result: { sha256: built.sha256, bytes: built.archive.length } },
+        data: {
+          status: "EXECUTED",
+          executedAt: ctx.now(),
+          result: { sha256: built.sha256, bytes: built.archive.length },
+        },
       });
       await audit(ctx, req, {
         action: "connector.artifact_publish",

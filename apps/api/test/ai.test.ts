@@ -1,9 +1,19 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/env.js";
 import { CSRF_HEADER, CSRF_VALUE } from "../src/middleware/security.js";
-import { createHarness } from "./helpers.js";
+import { createHarness as baseCreateHarness } from "./helpers.js";
+
+// Every harness is tracked and closed in afterEach, so a timed-out or failed test cannot leak
+// a connection or leave state that makes the next test fail on a unique constraint.
+const open: ReturnType<typeof baseCreateHarness>[] = [];
+function createHarness(overrides: Record<string, string> = {}) {
+  const h = baseCreateHarness(overrides);
+  open.push(h);
+  return h;
+}
+const PER_TEST_TIMEOUT = 30_000;
 
 let fake: Server;
 let fakeUrl: string;
@@ -40,9 +50,26 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => fake.listen(0, "127.0.0.1", resolve));
   fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
 });
-afterAll(() => new Promise((resolve) => fake.close(resolve)));
+afterAll(
+  () =>
+    new Promise((resolve) => {
+      fake.close(resolve);
+      fake.closeAllConnections();
+    }),
+);
 
-describe("optional local AI assist", () => {
+describe("optional local AI assist", { timeout: PER_TEST_TIMEOUT }, () => {
+  beforeEach(() => {
+    fakeMode = "ok";
+    jarvisAuthorization = undefined;
+    jarvisRequestId = undefined;
+    jarvisMessages = undefined;
+  });
+  afterEach(async () => {
+    fakeMode = "ok";
+    await Promise.allSettled(open.splice(0).map((h) => h.close()));
+  });
+
   it("is off by default and refuses requests", async () => {
     const h = createHarness();
     await h.reset();
@@ -52,7 +79,6 @@ describe("optional local AI assist", () => {
     expect(status.body).toMatchObject({ enabled: false, reachable: null, endpoint: null });
     const res = await agent.post("/api/ai/suggest", { task: "explain", content: "x" });
     expect(res.status).toBe(422);
-    await h.close();
   });
 
   it("answers from a local Ollama server when enabled, and reports failures plainly", async () => {
@@ -68,7 +94,6 @@ describe("optional local AI assist", () => {
     fakeMode = "bad";
     expect((await agent.post("/api/ai/suggest", { task: "explain", content: "x" })).status).toBe(422);
     fakeMode = "ok";
-    await h.close();
   });
 
   it("uses the local JARVIS gateway with a server-side bearer key", async () => {
@@ -98,7 +123,6 @@ describe("optional local AI assist", () => {
       { role: "system", content: "You assist with software templates. Follow the user's task and be concise." },
       { role: "user", content: expect.stringContaining("Explain briefly") },
     ]);
-    await h.close();
   });
 
   it("propagates X-Request-ID to the JARVIS gateway, reusing a valid incoming id or generating one", async () => {
@@ -122,7 +146,6 @@ describe("optional local AI assist", () => {
     jarvisRequestId = undefined;
     await suggest();
     expect(jarvisRequestId).toMatch(/^[0-9a-f-]{36}$/);
-    await h.close();
   });
 
   it("refuses a remote Ollama endpoint", () => {

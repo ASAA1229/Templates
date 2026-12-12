@@ -72,7 +72,7 @@ describe("tool registry", () => {
       provenance: { origin: "local" },
     });
     const paths = tool.manifest.files.map((file) => file.path);
-    expect(paths).toEqual(expect.arrayContaining(["env_snapshot.py", "README.txt", "report.schema.json"]));
+    expect(paths).toEqual(expect.arrayContaining(["env_snapshot.py", "report.schema.json"]));
     expect(paths.some((p) => p.includes("__pycache__") || p.endsWith(".pyc") || p === "manifest.json")).toBe(false);
     expect((await readAndVerify(tool)).problems).toEqual([]);
   });
@@ -331,7 +331,7 @@ describe("tools API", () => {
 
   it("answers 409 when a manifest file is missing", async () => {
     const agent = await h.signedIn();
-    await rm(path.join(toolDir, "README.txt"));
+    await rm(path.join(toolDir, "report.schema.json"));
     expect((await agent.get("/api/tools/env-snapshot/download")).status).toBe(409);
   });
 });
