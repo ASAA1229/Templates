@@ -18,11 +18,6 @@
   },
   "files": [
     {
-      "path": "README.txt",
-      "sha256": "6fa05499cff5c5a7a7ac91fd48ef31d608a1837520be94f5d47fea0fa19d056c",
-      "bytes": 8085
-    },
-    {
       "path": "env_snapshot.py",
       "sha256": "20d1461475cdc2aabcaf102bf1dcfbbf83be2299c23981e6908a1dfbfad498f8",
       "bytes": 65074

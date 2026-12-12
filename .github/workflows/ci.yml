@@ -52,6 +52,8 @@ jobs:
         run: npm run db:deploy
       - name: Validate (format, lint, typecheck, unit + integration tests, build)
         run: npm run validate
+      - name: Web bundle performance budget
+        run: npm run perf:budget
       - name: Smoke test built application
         run: npm run smoke
       - name: Template certification (manifest, license, dependencies, secrets, dry-run, integrity)
@@ -92,6 +94,15 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Build shared contracts for template generation
         run: npm run build:contracts
+      - name: Package and verify the versioned release archive (tracked files only, SHA-256)
+        run: npm run package:release && npm run verify:release
+      - name: Upload release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package-${{ github.sha }}
+          path: .local/release
+          retention-days: 14
+          if-no-files-found: error
       - name: Generate starters, install dependencies, build and test them
         run: npm run validate:generated
       - name: Upload generated-project validation report
@@ -102,3 +113,17 @@ jobs:
           path: .local/generated-validation/report.json
           retention-days: 14
           if-no-files-found: ignore
+
+  container:
+    name: Container build and static security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Static Dockerfile and .dockerignore checks (pinned base, no secrets, no URL ADD)
+        run: npm run check:container
+      - name: Build the production image (no push, no registry)
+        run: docker build -f deploy/local-prod/Dockerfile -t templates-ci:${{ github.sha }} .

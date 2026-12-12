@@ -140,6 +140,40 @@ export function certifyTemplate(template: LibraryTemplate, lock: LockFile | null
   }
   add("dependencies", dependencyProblems, `${manifest.dependencies.length} declared, all pinned`);
 
+  // Supported stack: every declared runtime/language/framework/database pins a concrete numeric version.
+  const stackProblems: string[] = [];
+  const blueprint = (manifest as { blueprint?: Record<string, unknown> }).blueprint;
+  let stackCount = 0;
+  if (blueprint) {
+    for (const group of ["runtimes", "languages", "frameworks", "databases", "apis", "infrastructure"]) {
+      const seen = new Set<string>();
+      for (const entry of (blueprint[group] as { name: string; version: string }[] | undefined) ?? []) {
+        stackCount += 1;
+        if (!/^\d+(?:\.\d+){0,2}$/.test(entry.version))
+          stackProblems.push(`${group}: ${entry.name}@${entry.version} is not a concrete version`);
+        if (seen.has(entry.name)) stackProblems.push(`${group}: duplicate ${entry.name}`);
+        seen.add(entry.name);
+      }
+    }
+  }
+  add("supported-stack", stackProblems, `${stackCount} stack entries with concrete versions`);
+
+  // Build command: a generated project that ships a package.json must declare how to build it.
+  const commandProblems: string[] = [];
+  for (const packageJson of manifest.files.filter((file) => file.target === "package.json")) {
+    try {
+      const text = template.files
+        .get(packageJson.source)!
+        .toString("utf8")
+        .replace(/\{\{[^}]*\}\}/g, "x");
+      const scripts = (JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {};
+      if (!scripts.build?.trim()) commandProblems.push("package.json has no build script");
+    } catch {
+      commandProblems.push("package.json is not valid JSON");
+    }
+  }
+  add("build-commands", commandProblems, "declared build command present");
+
   const findings = scanForSecrets(template.files);
   add(
     "secret-scan",

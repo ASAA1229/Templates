@@ -6,7 +6,7 @@ import {
   type RequirementView,
 } from "@asaa/contracts";
 import type { Prisma, Requirement, TraceLink } from "@prisma/client";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import type { AppContext } from "../../context.js";
 import { conflict, notFound, validationFailed } from "../../lib/errors.js";
 import { audit } from "../audit/audit.service.js";
@@ -107,6 +107,9 @@ async function validateDependencies(
 
 export function requirementsRouter(ctx: AppContext): Router {
   const router = Router({ mergeParams: true });
+  // projectId comes from the parent route (mergeParams); read it through Request so path-literal
+  // param inference in @types/express does not hide it.
+  const projectIdOf = (req: Request) => String(req.params.projectId);
 
   async function loadRequirement(ownerId: string, projectId: string, id: string, access: "read" | "write" = "read") {
     await loadProjectAccess(ctx, ownerId, projectId, access);
@@ -118,7 +121,7 @@ export function requirementsRouter(ctx: AppContext): Router {
 
   router.get("/", authorize(ctx, "requirement:read"), async (req, res, next) => {
     try {
-      const projectId = String(req.params.projectId);
+      const projectId = projectIdOf(req);
       await loadProjectAccess(ctx, req.owner!.id, projectId, "read");
       const requirements = await ctx.prisma.requirement.findMany({
         where: { projectId },
@@ -133,7 +136,7 @@ export function requirementsRouter(ctx: AppContext): Router {
 
   router.post("/", authorize(ctx, "requirement:write"), requireProjectAccess(ctx, "write"), async (req, res, next) => {
     try {
-      const projectId = String(req.params.projectId);
+      const projectId = projectIdOf(req);
       const input = createRequirementSchema.parse(req.body);
       const project = await loadProjectAccess(ctx, req.owner!.id, projectId, "write");
       if (project.archivedAt) throw conflict("Restore the project before adding requirements.");
@@ -179,12 +182,7 @@ export function requirementsRouter(ctx: AppContext): Router {
 
   router.get("/:id", authorize(ctx, "requirement:read"), async (req, res, next) => {
     try {
-      const requirement = await loadRequirement(
-        req.owner!.id,
-        String(req.params.projectId),
-        String(req.params.id),
-        "read",
-      );
+      const requirement = await loadRequirement(req.owner!.id, projectIdOf(req), String(req.params.id), "read");
       const versions = await ctx.prisma.requirementVersion.findMany({
         where: { requirementId: requirement.id },
         orderBy: { version: "desc" },
@@ -209,7 +207,7 @@ export function requirementsRouter(ctx: AppContext): Router {
     requireProjectAccess(ctx, "write"),
     async (req, res, next) => {
       try {
-        const projectId = String(req.params.projectId);
+        const projectId = projectIdOf(req);
         const { expectedVersion, changeNote, dependencyIds, ...changes } = updateRequirementSchema.parse(req.body);
         const current = await loadRequirement(req.owner!.id, projectId, String(req.params.id), "write");
         const updated = await ctx.prisma.$transaction(async (tx) => {
@@ -263,12 +261,7 @@ export function requirementsRouter(ctx: AppContext): Router {
       try {
         const input = flagRequirementSchema.parse(req.body);
         if (input.flagged && !input.reason) throw validationFailed({ reason: "Explain what needs review." });
-        const current = await loadRequirement(
-          req.owner!.id,
-          String(req.params.projectId),
-          String(req.params.id),
-          "write",
-        );
+        const current = await loadRequirement(req.owner!.id, projectIdOf(req), String(req.params.id), "write");
         const requirement = await ctx.prisma.requirement.update({
           where: { id: current.id },
           data: { flaggedForReview: input.flagged, flagReason: input.flagged ? input.reason! : null },
@@ -294,12 +287,7 @@ export function requirementsRouter(ctx: AppContext): Router {
     async (req, res, next) => {
       try {
         const input = createTraceLinkSchema.parse(req.body);
-        const current = await loadRequirement(
-          req.owner!.id,
-          String(req.params.projectId),
-          String(req.params.id),
-          "write",
-        );
+        const current = await loadRequirement(req.owner!.id, projectIdOf(req), String(req.params.id), "write");
         if (current.links.length >= 100) throw conflict("A requirement can have at most 100 trace links.");
         await ctx.prisma.traceLink.create({
           data: { ...input, title: input.title || null, requirementId: current.id },
@@ -321,12 +309,7 @@ export function requirementsRouter(ctx: AppContext): Router {
 
   router.delete("/:id/links/:linkId", authorize(ctx, "requirement:write"), async (req, res, next) => {
     try {
-      const current = await loadRequirement(
-        req.owner!.id,
-        String(req.params.projectId),
-        String(req.params.id),
-        "write",
-      );
+      const current = await loadRequirement(req.owner!.id, projectIdOf(req), String(req.params.id), "write");
       const linkId = String(req.params.linkId);
       if (!/^[0-9a-f-]{36}$/i.test(linkId)) throw notFound("Trace link");
       const result = await ctx.prisma.traceLink.deleteMany({ where: { id: linkId, requirementId: current.id } });
