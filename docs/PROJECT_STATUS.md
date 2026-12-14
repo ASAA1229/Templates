@@ -42,7 +42,7 @@ Calculation: (3 × 0.50 + 1.00 + 0.75) / 5 = 65.0%. Earlier estimates are histor
 
 - Repository: public, unarchived; default branch main.
 - Standard branches present: fix, test, new, dev, main.
-- Current heads: main 7f52f806c2617194ce219cf64734948dc1327004; dev 6b7e04d986b7b5eb7bc73ac384be60f5764d28f2; new 53c9e8cdd748379a4578ef962035431f3644ced2; fix and test both 26a3d072ffba37907e6e2b55711b6ca2a7edfd06.
+- Branch heads at code-evidence snapshot before this documentation-only update: main 7f52f806c2617194ce219cf64734948dc1327004; dev 6b7e04d986b7b5eb7bc73ac384be60f5764d28f2; new 53c9e8cdd748379a4578ef962035431f3644ced2; fix and test both 26a3d072ffba37907e6e2b55711b6ca2a7edfd06.
 - Open issues: 0. Open PRs: 0. GitHub releases: none.
 - Current CI dependency audit passed; Dependabot/code-scanning alert dashboard: NOT VERIFIED.
 - Jenkins execution: NOT VERIFIED; no connected Jenkins evidence.
