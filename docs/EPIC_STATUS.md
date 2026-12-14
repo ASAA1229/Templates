@@ -1,23 +1,17 @@
 # Epic Status — Templates — Reusable Website and Application Template Platform
 
-**Review date:** 2026-12-13  
-**Branch:** `new`
+**Review date:** 2026-12-14  
+**Reporting window:** 2026-12-13 Asia/Kolkata  
+**Evidence head:** new / 53c9e8cdd748379a4578ef962035431f3644ced2
 
-Epic states are planning/revalidation states, not claims of completed implementation.
+| Epic | State | Score | Evidence / next acceptance |
+|---|---|---:|---|
+| TPL-EPIC-01 — Template catalogue and taxonomy | PARTIALLY COMPLETE | 0.50 | PR #50 merged registry integration; complete catalogue and user-facing discovery acceptance remain open. |
+| TPL-EPIC-02 — Template package quality | VERIFIED COMPLETE | 1.00 | Run 49104301854 passed certification, archive integrity, generated project install/build/test, dependency audit and container build. |
+| TPL-EPIC-03 — Template preview and selection | PARTIALLY COMPLETE | 0.50 | Generated project CI passes; full preview/filter/selection acceptance is not evidenced. |
+| TPL-EPIC-04 — Customization and extensibility | PARTIALLY COMPLETE | 0.50 | Generated starter builds pass; all customization/compatibility scenarios remain open. |
+| TPL-EPIC-05 — Validation and publishing | IMPLEMENTED BUT NOT VERIFIED | 0.75 | CI and artifact upload pass; approved external publication and rollback are NOT VERIFIED. |
 
-| Epic | Name | Status | Exit evidence |
-|---|---|---|---|
-| TPL-EPIC-01 | Template catalogue and taxonomy | In progress / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| TPL-EPIC-02 | Template package quality | In progress / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| TPL-EPIC-03 | Template preview and selection | Planned / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| TPL-EPIC-04 | Customization and extensibility | Planned / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| TPL-EPIC-05 | Validation and publishing | Planned / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
+**Overall:** 65.0% = (0.50 + 1.00 + 0.50 + 0.50 + 0.75) / 5.
 
-## Status rules
-
-- **Planned:** accepted scope exists; delivery is not yet verified.
-- **In progress:** work is known, but acceptance evidence is incomplete or unverified.
-- **Blocked:** a documented dependency prevents progress; record the dependency and owner.
-- **Complete:** every approved acceptance criterion is verified and evidence is linked.
-
-No epic is marked complete by this documentation pass.
+Current new-head automated CI is green. Release readiness remains separate from package-quality verification.
