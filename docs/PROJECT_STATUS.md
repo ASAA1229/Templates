@@ -57,3 +57,10 @@ Calculation: (3 × 0.50 + 1.00 + 0.75) / 5 = 65.0%. Earlier estimates are histor
 4. Approve and verify actual publication, artifact retention, rollback and support ownership.
 
 Branch promotion remains owner-controlled and is not a blocker. Paid Nexus integration remains intentionally paused and is not a blocker. No promotion, merge, deployment, setting change or implementation change was performed by this monitoring update.
+
+
+## Monitoring addendum — 2026-12-15
+
+**Previous-day window:** 2026-12-14 00:00–23:59 Asia/Kolkata. PR #51 (`fix-vercel-config` → `new`) added `apps/web/vercel.json` in commit `a2e7a9020b96c9caadb80a4b941965598fc9e754` at 22:16 IST. Organization gates run 49339128767 passed. CI run 49339128592 failed only at the format step: Prettier reported `apps/web/vercel.json` needs formatting; dependency audit, database migration, container/static checks and generated-project install/build/test passed. Later performance, smoke, certification and E2E steps were skipped after validation stopped. New-head CI 49206030134 passed at 09:02 IST.
+
+**Current-state snapshot (2026-12-15 08:17 IST):** PR #51 remains open. Current-day PR #52 (`fix-render-blueprint` → `new`, head `d1648562cf8f1f10b6dd49751976c2518a86c271`) is also open; CI 49382099492 and Organization gates 49382100490 passed. The 65.0% score and five epic states remain unchanged; neither PR is merged or deployed.
