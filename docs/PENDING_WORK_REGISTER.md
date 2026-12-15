@@ -17,3 +17,10 @@
 ## Change-control note
 
 PR #46's Organization gates run 49018612648 failed because the new-to-dev promotion lacked owner-authorized-promotion and required PR-body sections. No branch promotion was performed by this monitor. Owner timing remains owner-controlled; Nexus remains paused and is not a blocker.
+
+
+## Monitoring addendum — 2026-12-15
+
+- **High — PR #51 formatting:** Format `apps/web/vercel.json` with the repository formatter and rerun CI. Run 49339128592 failed at Prettier; dependency audit, migration, container/static checks and generated-project install/build/test passed, while later validation/performance/smoke/certification/E2E steps were skipped.
+- **High — current PR #52:** Render blueprint PR #52 remains open on `fix-render-blueprint` at `d1648562cf8f1f10b6dd49751976c2518a86c271`; CI 49382099492 and gates 49382100490 passed. Review configuration and verify the free-tier constraints; no resource has been provisioned by this monitor.
+- Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication and rollback/support acceptance remain open.
