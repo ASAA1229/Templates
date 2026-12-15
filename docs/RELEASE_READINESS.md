@@ -19,3 +19,8 @@
 ## Release decision
 
 Do not publish externally yet. Complete catalogue/preview/customization acceptance, manual compatibility/accessibility review, publication approval and rollback/support evidence. Branch promotion remains owner-controlled; paid Nexus integration is intentionally paused and is not a blocker.
+
+
+## Monitoring addendum — 2026-12-15
+
+**Decision remains NO-GO for external publication.** PR #51's Vercel config failed Prettier in run 49339128592; the later validation, performance, smoke, certification and E2E stages did not run. The package-quality evidence on `new` remains green (run 49206030134). Current-day PR #52 passed CI 49382099492 and Organization gates 49382100490, but is unmerged and does not prove an actual deployment. Complete the formatter fix, rerun full validation, and retain catalogue/preview/customization, manual accessibility, publishing approval and rollback gates.
