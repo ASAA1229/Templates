@@ -24,3 +24,7 @@ Do not publish externally yet. Complete catalogue/preview/customization acceptan
 ## Monitoring addendum — 2026-12-15
 
 **Decision remains NO-GO for external publication.** PR #51's Vercel config failed Prettier in run 49339128592; the later validation, performance, smoke, certification and E2E stages did not run. The package-quality evidence on `new` remains green (run 49206030134). Current-day PR #52 passed CI 49382099492 and Organization gates 49382100490, but is unmerged and does not prove an actual deployment. Complete the formatter fix, rerun full validation, and retain catalogue/preview/customization, manual accessibility, publishing approval and rollback gates.
+
+## Monitoring addendum — 2026-12-16
+
+**Decision remains NO-GO for external publication.** PR #52's blueprint checks passed (49382099492, 49382100490), and documentation-head CI 49450092910 passed dependency audit, migrations, build/test, container/static security, certification, generated-project validation and E2E/accessibility checks. PR #52 remains open and no Render service was provisioned. PR #51 remains open with an earlier Prettier failure (49339128592). Complete catalogue and user-journey acceptance, manual accessibility, approved publication, artifact recovery, rollback and owner approval before release.
