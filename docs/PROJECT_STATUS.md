@@ -64,3 +64,11 @@ Branch promotion remains owner-controlled and is not a blocker. Paid Nexus integ
 **Previous-day window:** 2026-12-14 00:00–23:59 Asia/Kolkata. PR #51 (`fix-vercel-config` → `new`) added `apps/web/vercel.json` in commit `a2e7a9020b96c9caadb80a4b941965598fc9e754` at 22:16 IST. Organization gates run 49339128767 passed. CI run 49339128592 failed only at the format step: Prettier reported `apps/web/vercel.json` needs formatting; dependency audit, database migration, container/static checks and generated-project install/build/test passed. Later performance, smoke, certification and E2E steps were skipped after validation stopped. New-head CI 49206030134 passed at 09:02 IST.
 
 **Current-state snapshot (2026-12-15 08:17 IST):** PR #51 remains open. Current-day PR #52 (`fix-render-blueprint` → `new`, head `d1648562cf8f1f10b6dd49751976c2518a86c271`) is also open; CI 49382099492 and Organization gates 49382100490 passed. The 65.0% score and five epic states remain unchanged; neither PR is merged or deployed.
+
+## Monitoring addendum — 2026-12-16
+
+**Reporting window:** 2026-12-15 00:00–23:59 Asia/Kolkata. PR #52 was opened at 01:43 IST from `fix-render-blueprint`, commit `d1648562cf8f1f10b6dd49751976c2518a86c271`, adding the `main` branch and Singapore region to the Render blueprint. CI run 49382099492 and Organization gates run 49382100490 passed between 01:43 and 01:52 IST. No service was provisioned.
+
+Four documentation-only commits advanced `new` to `95822dcdb9dfb7ea01e27c3825f6c9752aac71b6`; comparison confirms only the four authoritative Markdown tracking files changed. CI run 49450092910 passed at 08:20–08:27 IST, including dependency audit, migrations, format/lint/typecheck, unit/integration tests, build, performance budget, smoke test, template certification/archive integrity, generated-project install/build/test, container/static security checks and Playwright E2E/accessibility. No issue update or merge occurred. The 65.0% score and five epic states remain unchanged.
+
+**Current-state snapshot (2026-12-16 08:50 IST):** PR #51 and PR #52 remain open; no issues are open. No GitHub release or external publication is recorded. Jenkins and production publication/rollback remain NOT VERIFIED.
