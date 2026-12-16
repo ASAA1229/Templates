@@ -20,3 +20,7 @@ Current new-head automated CI is green. Release readiness remains separate from 
 ## Monitoring addendum — 2026-12-15
 
 **Overall remains 65.0%**: TPL-EPIC-02 package quality remains VERIFIED COMPLETE on the `new` head; TPL-EPIC-01/03/04 remain PARTIALLY COMPLETE and TPL-EPIC-05 remains IMPLEMENTED BUT NOT VERIFIED. PR #51 is an unmerged Vercel configuration change whose CI 49339128592 failed the Prettier format check for `apps/web/vercel.json`; it does not invalidate the previously verified `new`-branch package-quality evidence. Current-day PR #52 CI 49382099492 and gates 49382100490 passed, but no epic acceptance threshold changed.
+
+## Monitoring addendum — 2026-12-16
+
+No 2026-12-15 evidence crossed an epic acceptance threshold. Overall remains **65.0%**: TPL-EPIC-01, TPL-EPIC-03 and TPL-EPIC-04 PARTIALLY COMPLETE; TPL-EPIC-02 VERIFIED COMPLETE; TPL-EPIC-05 IMPLEMENTED BUT NOT VERIFIED. PR #52's Render blueprint checks passed (49382099492, 49382100490), and the documentation-head package-quality pipeline 49450092910 passed all automated checks. The blueprint remains unmerged/unprovisioned and catalogue, preview, customization and publication acceptance remain open.
