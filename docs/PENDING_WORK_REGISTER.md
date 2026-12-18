@@ -1,24 +1,32 @@
 # Pending Work Register — Templates — Reusable Website and Application Template Platform
 
-**Review date:** 2026-12-13  
-**Branch:** `new`
+**Review date:** 2026-12-14  
+**Reporting window:** 2026-12-13 Asia/Kolkata  
+**Evidence head:** new / 53c9e8cdd748379a4578ef962035431f3644ced2
 
-Items remain **to be verified** until reviewed against repository evidence. This prevents unsupported completion or failure claims.
+| ID | Priority | Area | Pending work | State | Evidence / acceptance required |
+|---|---|---|---|---|---|
+| TPL-PW-01 | High | Catalogue | Reconcile every industry/type package with catalogue metadata and UI discovery. | PARTIALLY COMPLETE | PR #50 registry integration merged; complete category coverage and discovery UAT open. |
+| TPL-PW-02 | High | Preview / selection | Verify preview, filtering, selection, empty/error and version-selection journeys. | PARTIALLY COMPLETE | Generated project tests pass; complete user journey coverage not evidenced. |
+| TPL-PW-03 | High | Customization | Verify branding, content customization, extension points and compatibility across variants. | PARTIALLY COMPLETE | Generated starters build/test; manual cross-variant acceptance remains. |
+| TPL-PW-04 | Medium | Package quality | Preserve archive, certification, dependency and generated-project evidence on subsequent package changes. | VERIFIED COMPLETE for current head | Run 49104301854 passed all package-quality jobs. |
+| TPL-PW-05 | High | Publishing | Define and test approved publication, artifact retention, version promotion and rollback. | IMPLEMENTED BUT NOT VERIFIED | CI artifact uploaded; no external publication or release tag. |
+| TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | Current dependency audit passes; alert dashboard unavailable in this inspection. |
+| TPL-PW-07 | High | Operations | Document support ownership, compatibility matrix and recovery of published packages. | NOT STARTED | No operational acceptance evidence. |
 
-| ID | Area | Pending work | Status |
-|---|---|---|---|
-| PW-01 | Requirements | Reconcile approved requirements, scope and acceptance criteria with current repository contents. | To be verified |
-| PW-02 | Delivery | Reconcile the full template catalogue and taxonomy with the API and UI. | To be verified |
-| PW-03 | Delivery | Map epics and stories to delivered, partial and missing outcomes. | To be verified |
-| PW-04 | Quality | Inventory relevant automated/manual validation and record passed, failed and skipped results separately. | To be verified |
-| PW-05 | DevOps / Publishing | Review CI, artifact, publishing and deployment evidence where applicable. | To be verified |
-| PW-06 | Security / Operations | Review access, secrets, monitoring, ownership and recovery evidence where applicable. | To be verified |
-| PW-07 | Release / Governance | Prepare applicable readiness gates, approval record and rollback or publication-recovery guidance. | To be verified |
+## Change-control note
 
-## Detailed review focus
+PR #46's Organization gates run 49018612648 failed because the new-to-dev promotion lacked owner-authorized-promotion and required PR-body sections. No branch promotion was performed by this monitor. Owner timing remains owner-controlled; Nexus remains paused and is not a blocker.
 
-Reconcile the full template catalogue and taxonomy with the API and UI; verify all package metadata and version conventions; validate preview and selection flows; inspect customization boundaries and accessibility; inventory automated package, API and UI tests; verify CI and artifact publication; document compatibility, release and rollback procedures.
 
-## Evidence policy
+## Monitoring addendum — 2026-12-15
 
-Record the exact file, issue, pull request, test run or CI run that proves each status. Do not mark skipped tests as passed. Do not modify code, scripts, workflows, tests, configuration or dependencies within this documentation-only scope.
+- **High — PR #51 formatting:** Format `apps/web/vercel.json` with the repository formatter and rerun CI. Run 49339128592 failed at Prettier; dependency audit, migration, container/static checks and generated-project install/build/test passed, while later validation/performance/smoke/certification/E2E steps were skipped.
+- **High — current PR #52:** Render blueprint PR #52 remains open on `fix-render-blueprint` at `d1648562cf8f1f10b6dd49751976c2518a86c271`; CI 49382099492 and gates 49382100490 passed. Review configuration and verify the free-tier constraints; no resource has been provisioned by this monitor.
+- Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication and rollback/support acceptance remain open.
+
+## Monitoring addendum — 2026-12-16
+
+- **PR #52 blueprint review:** `fix-render-blueprint` → `new`, commit `d1648562cf8f1f10b6dd49751976c2518a86c271`, created 2026-12-15 01:43 IST. CI 49382099492 and Organization gates 49382100490 passed. Review the free-tier branch/region configuration; no resource was provisioned.
+- **PR #51 formatting:** remains open with its earlier Prettier failure on `apps/web/vercel.json` (run 49339128592, outside this reporting window); correct formatting and rerun its PR checks.
+- Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication, artifact recovery and rollback/support acceptance remain open. The 2026-12-15 documentation-head CI 49450092910 passed dependency audit, certification, generated-project and E2E/accessibility checks but does not close those product acceptance items.

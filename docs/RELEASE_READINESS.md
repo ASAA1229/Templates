@@ -1,20 +1,30 @@
 # Release Readiness — Templates — Reusable Website and Application Template Platform
 
-**Review date:** 2026-12-13  
-**Branch:** `new`  
-**Overall assessment:** **Not assessed — evidence collection required.**
+**Review date:** 2026-12-14  
+**Evidence head:** new / 53c9e8cdd748379a4578ef962035431f3644ced2  
+**Overall assessment:** **NO-GO for external publication — package CI is green, but user-facing acceptance and publishing approval remain open.**
 
-| Gate | Required evidence | Status |
+| Gate | State | Evidence |
 |---|---|---|
-| Scope | Approved scope, exclusions and acceptance criteria | Not assessed |
-| Delivery | Epics mapped to delivered outcomes | Not assessed |
-| Quality | Relevant validation complete; failures and skips resolved or accepted | Not assessed |
-| CI / Publishing | Required CI jobs pass and artifacts/content are traceable | Not assessed |
-| Security / Governance | Access, privacy, policy and approval review complete | Not assessed |
-| Operations | Ownership, monitoring, support and recovery procedures documented | Not assessed |
-| Rollback / Recovery | Tested recovery or publication rollback procedure | Not assessed |
-| Approval | Designated reviewers approve the exact release/publishing candidate | Not assessed |
+| Scope and catalogue | PARTIALLY COMPLETE | Registry integration merged; complete catalogue and preview/selection acceptance open. |
+| Package integrity and certification | VERIFIED COMPLETE for current head | Run 49104301854 passed archive SHA-256, template certification and generated-project install/build/test. |
+| Typecheck, tests and build | VERIFIED COMPLETE for current head | Main validation job in 49104301854 passed format, lint, typecheck, unit/integration tests and build. |
+| Dependency security audit | VERIFIED COMPLETE for current CI scope | Dependency audit passed in 49104301854; external alert dashboard NOT VERIFIED. |
+| Container build/static security | VERIFIED COMPLETE for current head | Container build and static Dockerfile checks passed in 49104301854. |
+| E2E/accessibility | VERIFIED COMPLETE for current CI scope | End-to-end/accessibility job passed in 49104301854. Manual review remains separate. |
+| External publication | NOT STARTED | No GitHub release or external publishing evidence. |
+| Rollback / support | NOT VERIFIED | Artifact recovery and operational owner acceptance not evidenced. |
+| Owner approval | NOT STARTED | No exact publication-candidate approval. |
 
 ## Release decision
 
-This document does not approve a release. Mark ready only after applicable gates have evidence and the designated approvers accept the candidate. Promotion follows `new → dev → main` through pull requests. For the organization knowledge repository, treat publication and document review as the release process; software deployment gates are not applicable.
+Do not publish externally yet. Complete catalogue/preview/customization acceptance, manual compatibility/accessibility review, publication approval and rollback/support evidence. Branch promotion remains owner-controlled; paid Nexus integration is intentionally paused and is not a blocker.
+
+
+## Monitoring addendum — 2026-12-15
+
+**Decision remains NO-GO for external publication.** PR #51's Vercel config failed Prettier in run 49339128592; the later validation, performance, smoke, certification and E2E stages did not run. The package-quality evidence on `new` remains green (run 49206030134). Current-day PR #52 passed CI 49382099492 and Organization gates 49382100490, but is unmerged and does not prove an actual deployment. Complete the formatter fix, rerun full validation, and retain catalogue/preview/customization, manual accessibility, publishing approval and rollback gates.
+
+## Monitoring addendum — 2026-12-16
+
+**Decision remains NO-GO for external publication.** PR #52's blueprint checks passed (49382099492, 49382100490), and documentation-head CI 49450092910 passed dependency audit, migrations, build/test, container/static security, certification, generated-project validation and E2E/accessibility checks. PR #52 remains open and no Render service was provisioned. PR #51 remains open with an earlier Prettier failure (49339128592). Complete catalogue and user-journey acceptance, manual accessibility, approved publication, artifact recovery, rollback and owner approval before release.
