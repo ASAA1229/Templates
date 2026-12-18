@@ -3,11 +3,17 @@ import type { NextFunction, Request, Response } from "express";
 import type { AppContext } from "../context.js";
 import { AppError } from "../lib/errors.js";
 
+/**
+ * ASAA ecosystem correlation id rule (registry contracts.correlationHeader X-Request-ID; same pattern as the
+ * event envelope's correlationId), so ids minted by ASAA, JARVIS, Configuration or cloud are reused, not replaced.
+ */
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,64}$/;
+
 /** Correlates logs, audit events and error responses. */
 export function requestId() {
   return (req: Request, res: Response, next: NextFunction) => {
     const incoming = req.get("x-request-id");
-    req.requestId = incoming && /^[A-Za-z0-9-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+    req.requestId = incoming && REQUEST_ID_PATTERN.test(incoming) ? incoming : randomUUID();
     res.setHeader("x-request-id", req.requestId);
     next();
   };
