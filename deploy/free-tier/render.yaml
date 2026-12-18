@@ -9,7 +9,7 @@ services:
     region: singapore # same region as the Neon database (sin1)
     dockerfilePath: ./deploy/local-prod/Dockerfile
     dockerContext: .
-    dockerCommand: sh -c "npx prisma migrate deploy --schema prisma/schema.prisma && node dist/server.js"
+    dockerCommand: sh /app/deploy/free-tier/render-start.sh
     healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
