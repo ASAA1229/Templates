@@ -175,4 +175,19 @@ describe("OidcSso", () => {
     const h = harness(() => ({}), { token_endpoint: "http://127.0.0.1:9999/token" });
     await expect(h.sso.beginLogin()).rejects.toMatchObject({ code: "unavailable" });
   });
+
+  it("accepts a provider whose issuer has a trailing slash (Auth0) and requires that exact issuer in tokens", async () => {
+    const slash = `${ISSUER}/`;
+    const ok = harness((nonce) => valid(nonce, { iss: slash }), { issuer: slash });
+    const { state } = await ok.begin();
+    expect(await ok.sso.completeLogin("c", state)).toEqual({ sub: "user-1", verifiedEmail: "dev@example.com" });
+    const bare = harness((nonce) => valid(nonce), { issuer: slash });
+    const begun = await bare.begin();
+    await expect(bare.sso.completeLogin("c", begun.state)).rejects.toMatchObject({ code: "invalid_token" });
+  });
+
+  it("rejects a discovery issuer that differs beyond a trailing slash", async () => {
+    const h = harness(() => ({}), { issuer: `${ISSUER}/evil` });
+    await expect(h.sso.beginLogin()).rejects.toMatchObject({ code: "unavailable" });
+  });
 });
