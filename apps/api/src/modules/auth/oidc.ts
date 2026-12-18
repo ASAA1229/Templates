@@ -75,6 +75,8 @@ export interface SsoIdentity {
 }
 
 interface Discovery {
+  /** The issuer exactly as the provider states it (Auth0 keeps a trailing slash); ID tokens must match it. */
+  issuer: string;
   authorization_endpoint: string;
   token_endpoint: string;
   jwks_uri: string;
@@ -158,7 +160,7 @@ export class OidcSso {
       if (error instanceof SsoError) throw error;
       throw new SsoError("unavailable", "Identity provider is unreachable.");
     }
-    if (doc.issuer !== this.config.issuer)
+    if (typeof doc.issuer !== "string" || doc.issuer.replace(/\/+$/, "") !== this.config.issuer)
       throw new SsoError("unavailable", "Discovery issuer does not match the configured issuer.");
     const origin = new URL(this.config.issuer).origin;
     const endpoints: Record<string, string> = {};
@@ -178,6 +180,7 @@ export class OidcSso {
       endpoints[key] = parsed.toString();
     }
     const value: Discovery = {
+      issuer: doc.issuer,
       authorization_endpoint: endpoints.authorization_endpoint!,
       token_endpoint: endpoints.token_endpoint!,
       jwks_uri: endpoints.jwks_uri!,
@@ -265,14 +268,14 @@ export class OidcSso {
     const idToken = tokens.id_token;
     if (typeof idToken !== "string") throw new SsoError("invalid_token", "The token response has no ID token.");
     const claims = await this.verifyJwt(idToken);
-    this.checkClaims(claims, entry.nonce);
+    this.checkClaims(claims, entry.nonce, discovery.issuer);
     const email = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "";
     const verifiedEmail = claims.email_verified === true && email.length > 0 && email.length <= 254 ? email : undefined;
     return { sub: claims.sub as string, ...(verifiedEmail ? { verifiedEmail } : {}) };
   }
 
-  private checkClaims(claims: Record<string, unknown>, expectedNonce: string): void {
-    if (claims.iss !== this.config.issuer) throw new SsoError("invalid_token", "Issuer mismatch.");
+  private checkClaims(claims: Record<string, unknown>, expectedNonce: string, issuer: string): void {
+    if (claims.iss !== issuer) throw new SsoError("invalid_token", "Issuer mismatch.");
     const audience = claims.aud;
     const audiences = typeof audience === "string" ? [audience] : Array.isArray(audience) ? audience : [];
     if (!audiences.includes(this.config.clientId)) throw new SsoError("invalid_token", "Audience mismatch.");
