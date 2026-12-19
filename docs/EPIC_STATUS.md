@@ -29,3 +29,7 @@ No 2026-12-15 evidence crossed an epic acceptance threshold. Overall remains **6
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 Overall remains **65.0%**: TPL-EPIC-01/03/04 PARTIALLY COMPLETE (0.50), TPL-EPIC-02 VERIFIED COMPLETE (1.00 for package-quality scope), TPL-EPIC-05 IMPLEMENTED BUT NOT VERIFIED (0.75). The package certification/generated-project/container-security checks remain green, but current new-head CI fails the Render start-command assertion; this blocks release validation without changing the package-quality epic score. Render API provisioning/runtime and external publication are NOT VERIFIED.
+
+## Documentation sync — 2026-12-19
+
+Overall remains **65.0%**; no epic acceptance threshold changed. Deployment work (PRs #51, #52, #55, #58, #59) and the OIDC issuer fix (PR #62) are merged into `new` and promoted to `main`. Current-head CI run 50399021056 on `783f81d` failed one API test (`deploy-render.test.ts`, stale expectation after PR #58), so TPL-EPIC-02's package-quality evidence is not reproduced on the current head. Hosted publication remains NOT VERIFIED (Render API health returned HTTP 502 on 2026-12-19).
