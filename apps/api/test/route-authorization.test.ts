@@ -124,7 +124,11 @@ const PUBLIC_PREFIXES = [
   "/api/auth/logout",
   "/api/auth/access-requests",
   "/api/auth/password-reset/consume",
-  "/api/auth/sso",
+  // Single sign-on entry points only: /api/auth/sso/link needs a session and is checked like any other route.
+  "/api/auth/sso/status",
+  "/api/auth/sso/login",
+  "/api/auth/sso/callback",
+  "/api/auth/sso/mfa",
   "/api/health",
 ];
 const isPublic = (route: Route) =>

@@ -2,7 +2,7 @@ import { createSign, generateKeyPairSync } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashPassword } from "../src/lib/password.js";
 import { base32Decode, encryptSecret, encryptionKey, generateSecret, hotp, timeStep } from "../src/lib/totp.js";
-import { createHarness, OWNER_EMAIL } from "./helpers.js";
+import { createHarness, OWNER_EMAIL, OWNER_PASSWORD } from "./helpers.js";
 
 const ISSUER = "http://127.0.0.1:8180/realms/asaa";
 const CLIENT = "templates-web";
@@ -196,5 +196,115 @@ describe("single sign-on", () => {
     const code = hotp(base32Decode(secret), timeStep(harness.clock.now.getTime()));
     expect((await agent.post("/api/auth/sso/mfa", { code })).status).toBe(200);
     expect((await agent.get("/api/auth/session")).status).toBe(200);
+  });
+});
+
+/** Starts a self-link as a signed-in agent and returns the provider callback response. */
+async function selfLink(
+  agent: ReturnType<typeof harness.agent>,
+  body: Record<string, unknown> = { password: OWNER_PASSWORD },
+) {
+  const begin = await agent.post("/api/auth/sso/link", body);
+  expect(begin.status).toBe(200);
+  const url = new URL(begin.body.url);
+  lastNonce = url.searchParams.get("nonce")!;
+  return agent.get(`/api/auth/sso/callback?code=abc&state=${url.searchParams.get("state")}`);
+}
+
+describe("single sign-on self-link", () => {
+  it("links the signed-in owner's own provider identity so the same account signs in on another device", async () => {
+    const owner = await harness.createOwner();
+    const agent = await harness.signedIn();
+    expect((await agent.get("/api/auth/sso/link")).body).toEqual({ enabled: true, linked: false });
+    nextClaims = { sub: "auth0|owner-1", email: OWNER_EMAIL, email_verified: true };
+    const linked = await selfLink(agent);
+    expect(linked.status).toBe(302);
+    expect(linked.headers.location).toBe("/security?sso=linked");
+    expect((await harness.ctx.prisma.owner.findUnique({ where: { id: owner.id } }))?.ssoSubject).toBe("auth0|owner-1");
+    expect((await agent.get("/api/auth/sso/link")).body).toEqual({ enabled: true, linked: true });
+    // The linking session is untouched.
+    expect((await agent.get("/api/auth/session")).status).toBe(200);
+    // A fresh browser (phone, desktop) now signs in to the same account with the same provider identity.
+    const phone = harness.agent();
+    expect((await ssoRoundTrip(phone)).headers.location).toBe("/");
+    expect((await phone.get("/api/auth/session")).body.owner).toMatchObject({ id: owner.id, role: "OWNER" });
+    const audits = await harness.ctx.prisma.auditEvent.findMany({ where: { action: "auth.sso.link" } });
+    expect(audits.map((e) => [e.outcome, (e.metadata as { via?: string })?.via, e.targetId])).toEqual([
+      ["SUCCESS", "self", owner.id],
+    ]);
+    // Members list reports the link without exposing the subject.
+    const members = (await agent.get("/api/auth/members")).body.members as Array<Record<string, unknown>>;
+    expect(members.find((m) => m.id === owner.id)).toMatchObject({ ssoLinked: true });
+    expect(JSON.stringify(members)).not.toContain("auth0|owner-1");
+  });
+
+  it("requires the current password, and the MFA code when MFA is on, without ending the session", async () => {
+    const owner = await harness.createOwner();
+    const agent = await harness.signedIn();
+    const wrong = await agent.post("/api/auth/sso/link", { password: "not the password" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.fields.password).toBeTruthy();
+    expect((await agent.get("/api/auth/session")).status).toBe(200);
+    const secret = generateSecret();
+    await harness.ctx.prisma.owner.update({
+      where: { id: owner.id },
+      data: { mfaSecretEnc: encryptSecret(secret, encryptionKey(MFA_KEY)), mfaEnabledAt: new Date() },
+    });
+    expect((await agent.post("/api/auth/sso/link", { password: OWNER_PASSWORD })).status).toBe(400);
+    expect((await agent.post("/api/auth/sso/link", { password: OWNER_PASSWORD, code: "000000" })).status).toBe(400);
+    nextClaims = { sub: "auth0|mfa-owner" };
+    const code = hotp(base32Decode(secret), timeStep(harness.clock.now.getTime()));
+    expect((await selfLink(agent, { password: OWNER_PASSWORD, code })).headers.location).toBe("/security?sso=linked");
+    const failures = await harness.ctx.prisma.auditEvent.findMany({
+      where: { action: "auth.sso.link", outcome: "FAILURE" },
+    });
+    expect(failures.map((e) => (e.metadata as { reason?: string })?.reason)).toEqual([
+      "invalid_password",
+      "invalid_mfa_code",
+      "invalid_mfa_code",
+    ]);
+  });
+
+  it("refuses a provider identity already linked to another account and an anonymous start", async () => {
+    await harness.createOwner();
+    const other = await harness.ctx.prisma.owner.create({
+      data: {
+        email: "dev@asaa.test",
+        displayName: "Dev",
+        role: "DEVELOPER",
+        passwordHash: await hashPassword("x".repeat(16)),
+        ssoSubject: "auth0|taken",
+      },
+    });
+    expect((await harness.agent().post("/api/auth/sso/link", { password: OWNER_PASSWORD })).status).toBe(401);
+    const agent = await harness.signedIn();
+    nextClaims = { sub: "auth0|taken" };
+    expect((await selfLink(agent)).headers.location).toBe("/security?sso=link-conflict");
+    expect((await harness.ctx.prisma.owner.findUnique({ where: { id: other.id } }))?.ssoSubject).toBe("auth0|taken");
+    expect((await agent.get("/api/auth/sso/link")).body.linked).toBe(false);
+  });
+
+  it("does not link when the starting session was signed out before the provider returned", async () => {
+    const owner = await harness.createOwner();
+    const agent = await harness.signedIn();
+    const begin = await agent.post("/api/auth/sso/link", { password: OWNER_PASSWORD });
+    const url = new URL(begin.body.url);
+    lastNonce = url.searchParams.get("nonce")!;
+    expect((await agent.post("/api/auth/logout")).status).toBe(204);
+    nextClaims = { sub: "auth0|late" };
+    const result = await agent.get(`/api/auth/sso/callback?code=abc&state=${url.searchParams.get("state")}`);
+    expect(result.headers.location).toBe("/security?sso=link-failed");
+    expect((await harness.ctx.prisma.owner.findUnique({ where: { id: owner.id } }))?.ssoSubject).toBeNull();
+  });
+
+  it("lets the account remove its own link, audited", async () => {
+    const owner = await harness.createOwner();
+    const agent = await harness.signedIn();
+    nextClaims = { sub: "auth0|bye" };
+    await selfLink(agent);
+    expect((await agent.delete("/api/auth/sso/link")).status).toBe(204);
+    expect((await harness.ctx.prisma.owner.findUnique({ where: { id: owner.id } }))?.ssoSubject).toBeNull();
+    const unlinks = await harness.ctx.prisma.auditEvent.findMany({ where: { action: "auth.sso.unlink" } });
+    expect(unlinks).toHaveLength(1);
   });
 });
