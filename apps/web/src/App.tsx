@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { createBrowserRouter, Link, Navigate, RouterProvider, useLocation, type RouteObject } from "react-router";
 import { AppShell } from "@/components/AppShell";
-import { EmptyState, LoadingState } from "@/components/common";
+import { EmptyState, LoadingState, WakingState } from "@/components/common";
 import { Button } from "@/components/ui";
 import { AuditPage } from "@/features/audit/AuditPage";
 import { LoginPage } from "@/features/auth/LoginPage";
@@ -57,8 +57,15 @@ const TITLES: [RegExp, string][] = [
 
 /** Route guard: unauthenticated visitors go to sign-in and return afterwards. */
 function RequireOwner({ children }: { children: ReactNode }) {
-  const { status } = useAuth();
+  const { status, wakeGaveUp, retry } = useAuth();
   const location = useLocation();
+  if (status === "waking") {
+    return (
+      <main className="mx-auto max-w-md p-10">
+        <WakingState gaveUp={wakeGaveUp} onRetry={retry} />
+      </main>
+    );
+  }
   if (status === "checking") {
     return (
       <div className="mx-auto max-w-md p-10">

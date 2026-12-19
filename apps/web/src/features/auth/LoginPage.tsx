@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 
 /** Owner sign-in (US-A01). Client validation mirrors the server contract. */
 export function LoginPage() {
-  const { status, signIn, expired } = useAuth();
+  const { status, signIn, expired, wakeGaveUp } = useAuth();
   const location = useLocation();
   const [form, setForm] = useState({ email: "", password: "", code: "" });
   const [needsCode, setNeedsCode] = useState(false);
@@ -140,6 +140,13 @@ export function LoginPage() {
         </CardHeader>
         <CardContent>
           <form noValidate onSubmit={submit} className="space-y-4">
+            {status === "waking" && !message && (
+              <Alert tone="warning">
+                {wakeGaveUp
+                  ? "The server has not answered yet. You can still try to sign in; if it fails, wait a moment and try again."
+                  : "Waking the server. It sleeps when idle and can take up to a minute to start."}
+              </Alert>
+            )}
             {expired && !message && <Alert tone="warning">Your session ended. Sign in again to continue.</Alert>}
             {message && <Alert tone="danger">{message}</Alert>}
             {ssoState === "failed" && !message && (
