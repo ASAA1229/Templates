@@ -28,3 +28,7 @@ Do not publish externally yet. Complete catalogue/preview/customization acceptan
 ## Monitoring addendum — 2026-12-16
 
 **Decision remains NO-GO for external publication.** PR #52's blueprint checks passed (49382099492, 49382100490), and documentation-head CI 49450092910 passed dependency audit, migrations, build/test, container/static security, certification, generated-project validation and E2E/accessibility checks. PR #52 remains open and no Render service was provisioned. PR #51 remains open with an earlier Prettier failure (49339128592). Complete catalogue and user-journey acceptance, manual accessibility, approved publication, artifact recovery, rollback and owner approval before release.
+
+## Documentation sync — 2026-12-19
+
+**Decision remains NO-GO for external publication.** PRs #51, #52, #55, #58, #59 and #62 are merged into `new` and promoted to `main` by the owner. Current `new` head `783f81d` CI run 50399021056 failed the validation job: `apps/api/test/deploy-render.test.ts` still expects the Render `dockerCommand` to run `prisma migrate deploy`, which PR #58 moved into `deploy/free-tier/render-start.sh`. Generated-project and container jobs passed. The Render API health endpoints returned HTTP 502 on 2026-12-19, so the hosted deployment is NOT VERIFIED. Restore green CI on the current head, then keep the catalogue/preview/customization, manual accessibility, publication approval and rollback gates.

@@ -72,3 +72,16 @@ Branch promotion remains owner-controlled and is not a blocker. Paid Nexus integ
 Four documentation-only commits advanced `new` to `95822dcdb9dfb7ea01e27c3825f6c9752aac71b6`; comparison confirms only the four authoritative Markdown tracking files changed. CI run 49450092910 passed at 08:20–08:27 IST, including dependency audit, migrations, format/lint/typecheck, unit/integration tests, build, performance budget, smoke test, template certification/archive integrity, generated-project install/build/test, container/static security checks and Playwright E2E/accessibility. No issue update or merge occurred. The 65.0% score and five epic states remain unchanged.
 
 **Current-state snapshot (2026-12-16 08:50 IST):** PR #51 and PR #52 remain open; no issues are open. No GitHub release or external publication is recorded. Jenkins and production publication/rollback remain NOT VERIFIED.
+
+## Documentation sync — 2026-12-19
+
+**Code head:** `new` at `783f81d` (merge of PR #62). Times below are UTC.
+
+- **Merged into `new` since the 2026-12-16 addendum:** PR #51 (Vercel config) and PR #52 (Render blueprint, Singapore, branch `main`) on 2026-12-16; PR #55 (Prettier fix for `apps/web/vercel.json`), PR #58 (Render start through `deploy/free-tier/render-start.sh`), PR #59 (`apps/web/vercel.json` proxies `/api` to `https://asaa-templates-api.onrender.com`) and PR #62 (OIDC issuer with a trailing slash accepted) on 2026-12-18. The earlier "PR #51 / PR #52 remain open" notes above are superseded.
+- **Promotions (owner-controlled):** `new` → `dev` → `main` PRs #53/#54, #56/#57, #60/#61 and #63/#64 were merged on 2026-12-18.
+- **CI on the current `new` head is red.** Run 50399021056 (push, `783f81d`): the validation job failed in `apps/api/test/deploy-render.test.ts` ("runs migrations before start"), which still expects `render.yaml`'s `dockerCommand` to contain `prisma migrate deploy`; PR #58 moved that command into `render-start.sh`. 469 tests passed, 1 failed, 1 skipped. The generated-projects and container jobs passed. Organization gates run 50399130484 (PR #63) failed at change control.
+- **Hosted deployment:** deployment configs are merged and promoted, but `https://asaa-templates-api.onrender.com/api/health` and `/api/health/ready` returned HTTP 502 when checked on 2026-12-19. A working hosted deployment is NOT VERIFIED.
+- GitHub releases: none.
+- Repository documentation restored from code: `README.md`, `docs/TESTING.md` and `docs/OPERATIONS.md` (both referenced from code comments).
+
+The 65.0% score and five epic states are unchanged by this sync. TPL-EPIC-02's VERIFIED COMPLETE rests on run 49104301854 (head `53c9e8c`); the current head does not reproduce a green validation job until the `deploy-render.test.ts` mismatch is fixed.
