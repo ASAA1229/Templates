@@ -13,6 +13,8 @@
 | TPL-PW-05 | High | Publishing | Define and test approved publication, artifact retention, version promotion and rollback. | IMPLEMENTED BUT NOT VERIFIED | CI artifact uploaded; no external publication or release tag. |
 | TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | Current dependency audit passes; alert dashboard unavailable in this inspection. |
 | TPL-PW-07 | High | Operations | Document support ownership, compatibility matrix and recovery of published packages. | NOT STARTED | No operational acceptance evidence. |
+| TPL-PW-08 | High | Vercel/Render API integration | Verify the deployed web app's Render API target and health endpoint. | NOT VERIFIED | Vercel production static deployment READY; `/api` rewrite points to `asaa-templates-api.onrender.com`; Render blueprint says no service is created until owner connects; runtime health not verified. |
+| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | BLOCKED | Current CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts`; test expects inline `prisma migrate deploy` while `render.yaml` invokes `render-start.sh`. |
 
 ## Change-control note
 
@@ -30,3 +32,16 @@ PR #46's Organization gates run 49018612648 failed because the new-to-dev promot
 - **PR #52 blueprint review:** `fix-render-blueprint` → `new`, commit `d1648562cf8f1f10b6dd49751976c2518a86c271`, created 2026-12-15 01:43 IST. CI 49382099492 and Organization gates 49382100490 passed. Review the free-tier branch/region configuration; no resource was provisioned.
 - **PR #51 formatting:** remains open with its earlier Prettier failure on `apps/web/vercel.json` (run 49339128592, outside this reporting window); correct formatting and rerun its PR checks.
 - Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication, artifact recovery and rollback/support acceptance remain open. The 2026-12-15 documentation-head CI 49450092910 passed dependency audit, certification, generated-project and E2E/accessibility checks but does not close those product acceptance items.
+
+## Documentation sync — 2026-12-19
+
+- **Closed:** PR #51 formatting (fixed by PR #55) and PR #52 review; both merged into `new` on 2026-12-16.
+- **High — red CI on `new`:** run 50399021056 on `783f81d` fails `apps/api/test/deploy-render.test.ts` ("runs migrations before start"). The test still looks for `prisma migrate deploy` in `render.yaml`'s `dockerCommand`; PR #58 moved it into `deploy/free-tier/render-start.sh`. Align the test with the start script and rerun CI.
+- **High — hosted API:** `https://asaa-templates-api.onrender.com/api/health` returned HTTP 502 on 2026-12-19. Check the Render service, `DATABASE_URL` and `WEB_ORIGIN`, then record a passing `/api/health/ready`.
+- Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication, artifact recovery and rollback/support acceptance remain open.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+- **TPL-PW-08 — Vercel/Render API integration (High, NOT VERIFIED):** production static deployment is READY, but `apps/web/vercel.json` rewrites `/api` to `asaa-templates-api.onrender.com`; `deploy/free-tier/render.yaml` states no service is created until the owner connects the repository. Verify the API health endpoint and deployment before treating the web app as end-to-end ready; do not provision it from this monitor.
+- **TPL-PW-09 — Render blueprint test contract (High, BLOCKED):** current new-head CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts` because it expects inline migration command text while `render.yaml` invokes `render-start.sh`. Inspect the script, update the assertion or command consistently, then rerun CI. PR #55 resolved the separate `apps/web/vercel.json` Prettier failure (CI #1033 / run 50361301209 passed).
