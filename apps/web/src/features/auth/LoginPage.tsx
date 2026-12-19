@@ -22,10 +22,27 @@ export function LoginPage() {
   const [ssoCode, setSsoCode] = useState("");
 
   // Single sign-on is optional: the button only appears when the server has it configured.
+  // A failed check (for example a 502 while a sleeping free-tier server starts) is retried a few
+  // times instead of being read as "SSO off"; only a real answer from the server hides the button.
   useEffect(() => {
-    api<{ enabled: boolean }>("/auth/sso/status")
-      .then((result) => setSsoEnabled(result.enabled))
-      .catch(() => setSsoEnabled(false));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const delays = [3_000, 10_000, 20_000, 30_000];
+    const check = (attempt: number) => {
+      api<{ enabled: boolean }>("/auth/sso/status")
+        .then((result) => {
+          if (!cancelled) setSsoEnabled(result.enabled);
+        })
+        .catch(() => {
+          if (cancelled || attempt >= delays.length) return;
+          timer = setTimeout(() => check(attempt + 1), delays[attempt]);
+        });
+    };
+    check(0);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   async function submitSsoCode(event: FormEvent) {

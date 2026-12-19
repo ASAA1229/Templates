@@ -72,3 +72,25 @@ Branch promotion remains owner-controlled and is not a blocker. Paid Nexus integ
 Four documentation-only commits advanced `new` to `95822dcdb9dfb7ea01e27c3825f6c9752aac71b6`; comparison confirms only the four authoritative Markdown tracking files changed. CI run 49450092910 passed at 08:20–08:27 IST, including dependency audit, migrations, format/lint/typecheck, unit/integration tests, build, performance budget, smoke test, template certification/archive integrity, generated-project install/build/test, container/static security checks and Playwright E2E/accessibility. No issue update or merge occurred. The 65.0% score and five epic states remain unchanged.
 
 **Current-state snapshot (2026-12-16 08:50 IST):** PR #51 and PR #52 remain open; no issues are open. No GitHub release or external publication is recorded. Jenkins and production publication/rollback remain NOT VERIFIED.
+
+## Documentation sync — 2026-12-19
+
+**Code head:** `new` at `783f81d` (merge of PR #62). Times below are UTC.
+
+- **Merged into `new` since the 2026-12-16 addendum:** PR #51 (Vercel config) and PR #52 (Render blueprint, Singapore, branch `main`) on 2026-12-16; PR #55 (Prettier fix for `apps/web/vercel.json`), PR #58 (Render start through `deploy/free-tier/render-start.sh`), PR #59 (`apps/web/vercel.json` proxies `/api` to `https://asaa-templates-api.onrender.com`) and PR #62 (OIDC issuer with a trailing slash accepted) on 2026-12-18. The earlier "PR #51 / PR #52 remain open" notes above are superseded.
+- **Promotions (owner-controlled):** `new` → `dev` → `main` PRs #53/#54, #56/#57, #60/#61 and #63/#64 were merged on 2026-12-18.
+- **CI on the current `new` head is red.** Run 50399021056 (push, `783f81d`): the validation job failed in `apps/api/test/deploy-render.test.ts` ("runs migrations before start"), which still expects `render.yaml`'s `dockerCommand` to contain `prisma migrate deploy`; PR #58 moved that command into `render-start.sh`. 469 tests passed, 1 failed, 1 skipped. The generated-projects and container jobs passed. Organization gates run 50399130484 (PR #63) failed at change control.
+- **Hosted deployment:** deployment configs are merged and promoted, but `https://asaa-templates-api.onrender.com/api/health` and `/api/health/ready` returned HTTP 502 when checked on 2026-12-19. A working hosted deployment is NOT VERIFIED.
+- GitHub releases: none.
+- Repository documentation restored from code: `README.md`, `docs/TESTING.md` and `docs/OPERATIONS.md` (both referenced from code comments).
+
+The 65.0% score and five epic states are unchanged by this sync. TPL-EPIC-02's VERIFIED COMPLETE rests on run 49104301854 (head `53c9e8c`); the current head does not reproduce a green validation job until the `deploy-render.test.ts` mismatch is fixed.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+- Previous-day activity: PR #53 (`new → dev`) and PR #54 (`dev → main`) opened at 23:58 IST; no commit, merge, issue change or release occurred within 2026-12-18. CI #1031 / run 50360746702 failed Prettier on `apps/web/vercel.json`; CI #1032 / run 50360751332 passed on dev. Organization gates #52/#53 (runs 50360748200/50360751844) failed for missing owner authorization/body sections; CI/gate results completed around the midnight boundary.
+- The formatting fix PR #55 merged to `new` on 2026-12-19 at 00:44:59 IST; CI #1033 / run 50361301209 and Organization gates #54 / run 50361302144 passed, resolving the prior `vercel.json` formatting finding.
+- Current snapshot: `new` head `783f81d8`, `dev` head `4f116155`, `main` head `39be7a0d`. Current new-head CI #1049 / run 50399021056 and PR CI #1050 / run 50399129946 fail `apps/api/test/deploy-render.test.ts`: the test expects inline `prisma migrate deploy` in `render.yaml`, while the configured command invokes `render-start.sh` (which performs the migration). This is a confirmed test/implementation contract mismatch; review the script and update the test or command, then rerun. Organization gates #64/#65 (runs 50399130484/50399217876) failed for missing authorization/body sections; PRs #63/#64 merged at 03:41 IST with empty labels.
+- Vercel production deployment `dpl_4VsWAuXtFWCvAZS4HVFA2RpfEkok` was CANCELED at 03:42 IST because the monorepo changes were classified as not affecting this project; the prior production deployment `dpl_8bN5hRnVrztSQNY73nY1U5RXJ1KL` remained READY on main SHA `0253c5a` at 03:40 IST. Latest preview `dpl_Dz9dzFQHCSP72JaFSvAN75V18q8W` was similarly canceled; prior dev preview `dpl_ARpgnV` was READY at 03:17 IST. No outage is confirmed.
+- The Vercel web app rewrites `/api` to `asaa-templates-api.onrender.com`; the Render blueprint states it is not created until the owner connects it. API/runtime health remains NOT VERIFIED. Overall remains 65.0%; external publication remains NO-GO.
