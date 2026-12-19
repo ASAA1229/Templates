@@ -30,3 +30,9 @@ PR #46's Organization gates run 49018612648 failed because the new-to-dev promot
 - **PR #52 blueprint review:** `fix-render-blueprint` → `new`, commit `d1648562cf8f1f10b6dd49751976c2518a86c271`, created 2026-12-15 01:43 IST. CI 49382099492 and Organization gates 49382100490 passed. Review the free-tier branch/region configuration; no resource was provisioned.
 - **PR #51 formatting:** remains open with its earlier Prettier failure on `apps/web/vercel.json` (run 49339128592, outside this reporting window); correct formatting and rerun its PR checks.
 - Catalogue completeness, preview/filter/selection, cross-template customization, manual accessibility, external publication, artifact recovery and rollback/support acceptance remain open. The 2026-12-15 documentation-head CI 49450092910 passed dependency audit, certification, generated-project and E2E/accessibility checks but does not close those product acceptance items.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+- **TPL-PW-08 — Vercel/Render API integration (High, NOT VERIFIED):** production static deployment is READY, but `apps/web/vercel.json` rewrites `/api` to `asaa-templates-api.onrender.com`; `deploy/free-tier/render.yaml` states no service is created until the owner connects the repository. Verify the API health endpoint and deployment before treating the web app as end-to-end ready; do not provision it from this monitor.
+- **TPL-PW-09 — Render blueprint test contract (High, BLOCKED):** current new-head CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts` because it expects inline migration command text while `render.yaml` invokes `render-start.sh`. Inspect the script, update the assertion or command consistently, then rerun CI. PR #55 resolved the separate `apps/web/vercel.json` Prettier failure (CI #1033 / run 50361301209 passed).
