@@ -13,6 +13,8 @@
 | TPL-PW-05 | High | Publishing | Define and test approved publication, artifact retention, version promotion and rollback. | IMPLEMENTED BUT NOT VERIFIED | CI artifact uploaded; no external publication or release tag. |
 | TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | Current dependency audit passes; alert dashboard unavailable in this inspection. |
 | TPL-PW-07 | High | Operations | Document support ownership, compatibility matrix and recovery of published packages. | NOT STARTED | No operational acceptance evidence. |
+| TPL-PW-08 | High | Vercel/Render API integration | Verify the deployed web app's Render API target and health endpoint. | NOT VERIFIED | Vercel production static deployment READY; `/api` rewrite points to `asaa-templates-api.onrender.com`; Render blueprint says no service is created until owner connects; runtime health not verified. |
+| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | BLOCKED | Current CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts`; test expects inline `prisma migrate deploy` while `render.yaml` invokes `render-start.sh`. |
 
 ## Change-control note
 
