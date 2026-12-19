@@ -361,6 +361,13 @@ const ENDPOINTS: Endpoint[] = [
     min: "write",
   },
   {
+    name: "generation update rollback (unknown backup)",
+    method: "post",
+    url: (w) => `/api/generations/${w.generationId}/update-rollback`,
+    body: () => ({ backup: ".asaa/backups/2026-01-01T00-00-00-000Z-to-9.9.9" }),
+    min: "write",
+  },
+  {
     name: "generation export",
     method: "get",
     url: (w) => `/api/generations/${w.generationId}/export`,

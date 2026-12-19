@@ -93,3 +93,8 @@ These files create nothing by themselves; a service exists only once someone con
 4. Restore from a verified backup into an isolated database first and validate it.
 5. Get owner approval before restoring production traffic or destructive remediation.
 6. Record root cause, actions, residual risk and preventive tests.
+
+## Template release and project-update rollback
+
+- **Bad template release:** an OWNER or ADMIN calls `POST /api/templates/releases/<release id>/rollback` with `{ "toVersion": "<earlier released version>", "reason": "..." }`, or uses "Roll back" on the Template releases page. In one transaction the current release becomes DEPRECATED (pointing at the target) and the catalogue item moves back to the target version. The target must still be RELEASED and its library content must match its recorded digest. Projects already generated are not changed; new generations use the target. Audit action: `template.release.rollback`.
+- **Bad project update:** `POST /api/generations/<id>/update` returns a `backup` reference (`.asaa/backups/<stamp>-to-<version>`). `POST /api/generations/<id>/update-rollback` with `{ "backup": "<reference>" }` restores replaced and removed files and deletes added ones. A file edited after the update is reported in `conflicts` and left alone. A backup can be rolled back once. Audit action: `generation.update_rollback`.

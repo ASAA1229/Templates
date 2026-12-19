@@ -12,6 +12,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildableVariants, customizedInputs, markSuperseded, staticPageProblems } from "./generated-checks.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const library = path.join(root, "apps/api/template-library");
@@ -25,17 +26,34 @@ const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const keep = args.includes("--keep");
 
-/** Buildable variants: default, includeTests both ways, every select option once. */
-const VARIANTS = [
-  { template: "starter-web-app", variant: "default", inputs: {} },
-  { template: "starter-web-app", variant: "includeTests=false", inputs: { includeTests: false } },
-  { template: "starter-web-app", variant: "includeTests=true", inputs: { includeTests: true } },
-  { template: "starter-web-app", variant: "nodeVersion=22", inputs: { nodeVersion: "22" } },
-  { template: "starter-api-service", variant: "default", inputs: {} },
-  { template: "starter-api-service", variant: "nodeVersion=22", inputs: { nodeVersion: "22" } },
-  { template: "starter-api-service", variant: "port=4000", inputs: { port: "4000" } },
-  { template: "starter-api-service", variant: "port=8080", inputs: { port: "8080" } },
-];
+/**
+ * Every version of every template in the library is validated; nothing is hard-coded, so a new template or a new
+ * version (for example 1.1.0) is covered as soon as it lands. Buildable starters (a generated package.json) run
+ * the default inputs, each boolean both ways and every non-default select option. Static templates run the
+ * defaults plus a "customized" variant with non-default, HTML-hostile values to prove customization and escaping.
+ */
+async function discover() {
+  const entries = [];
+  for (const idEntry of await readdir(library, { withFileTypes: true })) {
+    if (!idEntry.isDirectory()) continue;
+    for (const versionEntry of await readdir(path.join(library, idEntry.name), { withFileTypes: true })) {
+      if (!versionEntry.isDirectory()) continue;
+      const file = path.join(library, idEntry.name, versionEntry.name, "manifest.json");
+      if (!existsSync(file)) continue;
+      entries.push({
+        id: idEntry.name,
+        version: versionEntry.name,
+        manifest: JSON.parse(await readFile(file, "utf8")),
+      });
+    }
+  }
+  return entries.sort(
+    (a, b) => a.id.localeCompare(b.id) || a.version.localeCompare(b.version, "en", { numeric: true }),
+  );
+}
+
+const isBuildable = (manifest) =>
+  manifest.kind === "starter" && manifest.files.some((file) => file.target === "package.json");
 
 const npmCli = path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
 
@@ -87,20 +105,28 @@ const step = (r) => ({
 });
 const skipped = { ok: null, skipped: true };
 
-function generate(template, inputs, out) {
+function generate(template, version, inputs, out) {
   // Run tsx's CLI through node directly (no shell, so the JSON argument is passed verbatim on every platform).
   const tsx = path.join(root, "node_modules/tsx/dist/cli.mjs");
   return run(
     process.execPath,
-    [tsx, helper, "--out", out, "--template", template, "--version", "1.0.0", "--inputs", JSON.stringify(inputs)],
+    [tsx, helper, "--out", out, "--template", template, "--version", version, "--inputs", JSON.stringify(inputs)],
     { cwd: path.join(root, "apps/api"), timeout: GENERATE_TIMEOUT },
   );
 }
 
+const slug = (text) => text.replace(/[^a-z0-9]+/gi, "-");
+
 async function validateBuildable(entry, base) {
-  const dir = path.join(base, `${entry.template}-${entry.variant.replace(/[^a-z0-9]+/gi, "-")}`);
-  const result = { template: entry.template, variant: entry.variant, kind: "buildable", ok: false };
-  const gen = await generate(entry.template, entry.inputs, dir);
+  const dir = path.join(base, `${entry.template}-${slug(entry.version)}-${slug(entry.variant)}`);
+  const result = {
+    template: entry.template,
+    version: entry.version,
+    variant: entry.variant,
+    kind: "buildable",
+    ok: false,
+  };
+  const gen = await generate(entry.template, entry.version, entry.inputs, dir);
   result.generate = step(gen);
   if (!gen.ok) return result;
   const pkg = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8"));
@@ -135,20 +161,28 @@ async function validateBuildable(entry, base) {
   return result;
 }
 
-/** Static templates: generate with sample values and check the output is a plausible site. */
-async function validateStatic(id, base) {
-  const dir = path.join(base, `static-${id}`);
-  const result = { template: id, variant: "default", kind: "static", ok: false };
-  const gen = await generate(id, {}, dir);
+/** Static templates: generate and check the output is a well-formed, self-contained site. */
+async function validateStatic(entry, variant, inputs, base) {
+  const dir = path.join(base, `static-${entry.id}-${slug(entry.version)}-${variant}`);
+  const result = { template: entry.id, version: entry.version, variant, kind: "static", ok: false };
+  const gen = await generate(entry.id, entry.version, inputs, dir);
   result.generate = step(gen);
   if (!gen.ok) return result;
-  const html = (await readdir(dir, { recursive: true })).filter((n) => n.endsWith(".html"));
+  const all = (await readdir(dir, { recursive: true })).map((name) => name.split(path.sep).join("/"));
+  const present = new Set(all);
+  const exists = (rel) => present.has(rel) || present.has(`${rel.replace(/\/$/, "")}/index.html`);
+  const html = all.filter((n) => n.endsWith(".html"));
   const problems = [];
   if (!html.length) problems.push("no HTML files generated");
+  let echoed = false;
   for (const file of html) {
     const text = await readFile(path.join(dir, file), "utf8");
-    if (!/<title>[^<]+<\/title>/i.test(text)) problems.push(`${file}: missing title`);
-    if (/\{\{[^}]*\}\}/.test(text)) problems.push(`${file}: unresolved placeholder`);
+    problems.push(...staticPageProblems(file, text, exists, variant === "customized"));
+    if (text.includes("Custom ")) echoed = true;
+  }
+  // The customized values must actually reach the output, otherwise customization is not proven.
+  if (variant === "customized" && Object.keys(inputs).length > 0 && !echoed) {
+    problems.push("customized input values do not appear in any generated page");
   }
   result.static = { ok: problems.length === 0, problems };
   result.ok = problems.length === 0;
@@ -156,33 +190,33 @@ async function validateStatic(id, base) {
   return result;
 }
 
-async function listStatic() {
-  const buildable = new Set(VARIANTS.map((v) => v.template));
-  const ids = [];
-  for (const entry of await readdir(library, { withFileTypes: true })) {
-    if (!entry.isDirectory() || buildable.has(entry.name) || entry.name === "starter-blank") continue;
-    ids.push(entry.name);
-  }
-  return ids.sort();
-}
-
 const base = await mkdtemp(path.join(tmpdir(), "asaa-validate-"));
 const results = [];
 const started = Date.now();
 try {
-  for (const entry of VARIANTS) {
-    if (only && !`${entry.template} ${entry.variant}`.includes(only)) continue;
-    console.log(`> ${entry.template} [${entry.variant}]`);
-    results.push(await validateBuildable(entry, base));
-  }
-  // starter-blank has no package.json; it only has to generate.
-  if (!only || "starter-blank".includes(only)) {
-    const gen = await generate("starter-blank", {}, path.join(base, "starter-blank"));
-    results.push({ template: "starter-blank", variant: "default", kind: "static", ok: gen.ok, generate: step(gen) });
-  }
-  for (const id of await listStatic()) {
-    if (only && !id.includes(only)) continue;
-    results.push(await validateStatic(id, base));
+  for (const entry of await discover()) {
+    const label = `${entry.id}@${entry.version}`;
+    if (only && !label.includes(only) && !entry.id.includes(only)) continue;
+    if (isBuildable(entry.manifest)) {
+      for (const variant of buildableVariants(entry.manifest)) {
+        console.log(`> ${label} [${variant.variant}]`);
+        results.push(await validateBuildable({ template: entry.id, version: entry.version, ...variant }, base));
+      }
+    } else if (entry.manifest.kind === "starter") {
+      // Starters without a package.json (starter-blank) only have to generate.
+      const gen = await generate(entry.id, entry.version, {}, path.join(base, `${entry.id}-${slug(entry.version)}`));
+      results.push({
+        template: entry.id,
+        version: entry.version,
+        variant: "default",
+        kind: "static",
+        ok: gen.ok,
+        generate: step(gen),
+      });
+    } else {
+      results.push(await validateStatic(entry, "default", {}, base));
+      results.push(await validateStatic(entry, "customized", customizedInputs(entry.manifest), base));
+    }
   }
 } finally {
   if (!keep) await rm(base, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
@@ -192,16 +226,25 @@ const cell = (s) =>
   !s ? "-" : s.skipped ? "skipped" : `${s.ok ? "ok" : "FAIL"}${s.seconds !== undefined ? ` ${s.seconds}s` : ""}`;
 console.log("\nproject / variant                          generate  install        build          typecheck      test");
 for (const r of results.filter((x) => x.kind === "buildable")) {
-  const label = `${r.template} [${r.variant}]`.padEnd(42);
+  const label = `${r.template}@${r.version} [${r.variant}]`.padEnd(42);
   console.log(
     `${label} ${cell(r.generate).padEnd(9)} ${cell(r.install).padEnd(14)} ${cell(r.build).padEnd(14)} ${cell(r.typecheck).padEnd(14)} ${cell(r.test)}`,
   );
 }
 const statics = results.filter((r) => r.kind === "static");
 console.log(`static templates: ${statics.filter((r) => r.ok).length}/${statics.length} ok`);
-const failed = results.filter((r) => !r.ok);
+// Released versions are immutable, so a defect in an older version is fixed by publishing a newer one. Such a
+// failure is still reported (and recorded in the report), but it does not fail the run when the newest version of
+// the same template passes the same variant.
+markSuperseded(results);
+const superseded = results.filter((r) => !r.ok && r.superseded);
+for (const r of superseded) {
+  console.log(`\nSUPERSEDED ${r.template}@${r.version} [${r.variant}] fails; fixed in ${r.superseded}`);
+  if (r.generate?.tail) console.log(r.generate.tail.replace(/^/gm, "    "));
+}
+const failed = results.filter((r) => !r.ok && !r.superseded);
 for (const r of failed) {
-  console.log(`\nFAILED ${r.template} [${r.variant}]`);
+  console.log(`\nFAILED ${r.template}@${r.version} [${r.variant}]`);
   for (const name of ["generate", "install", "build", "typecheck", "test"]) {
     const s = r[name];
     if (s && s.ok === false) console.log(`  ${name} exit ${s.exitCode}:\n${(s.tail ?? "").replace(/^/gm, "    ")}`);
@@ -213,9 +256,11 @@ const report = {
   node: process.version,
   platform: process.platform,
   totalSeconds: Number(((Date.now() - started) / 1000).toFixed(1)),
-  summary: { total: results.length, failed: failed.length },
+  summary: { total: results.length, failed: failed.length, superseded: superseded.length },
   results,
 };
 await writeFile(reportFile, `${JSON.stringify(report, null, 2)}\n`);
-console.log(`\n${results.length - failed.length}/${results.length} ok. Report: ${reportFile}`);
+console.log(
+  `\n${results.length - failed.length - superseded.length}/${results.length} ok, ${superseded.length} superseded, ${failed.length} failed. Report: ${reportFile}`,
+);
 process.exit(failed.length ? 1 : 0);

@@ -82,5 +82,6 @@ Standard branches are `main`, `dev`, `new`, `fix` and `test`. Work goes on `fix-
 ## Documentation
 
 - [Project status](docs/PROJECT_STATUS.md), [Epic status](docs/EPIC_STATUS.md), [Epic register](docs/EPIC_REGISTER.md), [Pending work](docs/PENDING_WORK_REGISTER.md), [Release readiness](docs/RELEASE_READINESS.md): dated evidence records.
+- [Capability register](docs/CAPABILITY-REGISTER.md): every template-platform capability with evidence, status, gap and priority.
 - [Testing](docs/TESTING.md): test layers, database setup and CI/Jenkins.
 - [Operations](docs/OPERATIONS.md): runtime, deployment configs, backup, connectors, SSO and events.
