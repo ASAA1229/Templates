@@ -28,3 +28,8 @@ Do not publish externally yet. Complete catalogue/preview/customization acceptan
 ## Monitoring addendum — 2026-12-16
 
 **Decision remains NO-GO for external publication.** PR #52's blueprint checks passed (49382099492, 49382100490), and documentation-head CI 49450092910 passed dependency audit, migrations, build/test, container/static security, certification, generated-project validation and E2E/accessibility checks. PR #52 remains open and no Render service was provisioned. PR #51 remains open with an earlier Prettier failure (49339128592). Complete catalogue and user-journey acceptance, manual accessibility, approved publication, artifact recovery, rollback and owner approval before release.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+**Decision remains NO-GO for external template-package publication.** Vercel static web production remains on READY deployment `dpl_8bN5hRnVrztSQNY73nY1U5RXJ1KL`; the latest monorepo deployment `dpl_4VsWAuXtFWCvAZS4HVFA2RpfEkok` was canceled as unaffected, not as a build failure. Current new-head CI #1049 fails the Render start-command test contract, and promotion gates #64/#65 failed despite PR merges. The Render API service and `/api` routing are NOT VERIFIED; no external package publication, rollback drill or owner release approval is evidenced. Catalogue, preview/selection, customization, manual accessibility and support/rollback acceptance remain open.
