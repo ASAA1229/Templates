@@ -117,6 +117,21 @@ export function ReleaseCompare({ releases }: { releases: TemplateReleaseView[] }
               {result.from.version} ({result.from.status.toLowerCase()}) to {result.to.version} (
               {result.to.status.toLowerCase()})
             </p>
+            {result.requiredBump && (
+              <p className="mb-2">
+                <span className="font-medium">Compatibility:</span> needs at least a {result.requiredBump} version bump.
+              </p>
+            )}
+            {result.breaking?.length > 0 && (
+              <Alert tone="warning">
+                <p className="font-medium">Breaking changes</p>
+                <ul className="list-disc pl-5">
+                  {result.breaking.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
             {nothing ? (
               <p>The manifests are identical.</p>
             ) : (

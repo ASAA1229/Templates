@@ -1,9 +1,13 @@
 import {
+  bumpSatisfies,
+  classifyBreakingChanges,
+  compareSemver,
   createReleaseSchema,
   deprecateReleaseSchema,
   releaseCompareQuerySchema,
   releaseListQuerySchema,
   releaseNoteSchema,
+  rollbackReleaseSchema,
   type TemplateReleaseView,
 } from "@asaa/contracts";
 import { Prisma, type TemplateRelease } from "@prisma/client";
@@ -104,6 +108,30 @@ export function releasesRouter(ctx: AppContext, service: GenerationService): Rou
     return template;
   }
 
+  /**
+   * Versioning rule (TPL-VER-04): a new version must be a large enough semantic-version step from the nearest
+   * lower published version. Breaking manifest changes need a major bump; added inputs, files or dependencies
+   * need at least a minor bump.
+   */
+  async function requireCompatibleBump(templateId: string, version: string, manifest: unknown) {
+    const published = await prisma.templateRelease.findMany({
+      where: { templateId, status: { in: ["RELEASED", "DEPRECATED"] } },
+      select: { version: true, manifest: true },
+    });
+    const previous = published
+      .filter((row) => compareSemver(row.version, version) < 0)
+      .sort((a, b) => compareSemver(b.version, a.version))[0];
+    if (!previous) return;
+    const { breaking, requiredBump } = classifyBreakingChanges(previous.manifest, manifest);
+    if (!bumpSatisfies(previous.version, version, requiredBump)) {
+      const why = breaking.length ? `: ${breaking.slice(0, 5).join("; ")}` : "";
+      throw validationFailed(
+        { version: `Changes since ${previous.version} need a ${requiredBump} version bump${why}.`.slice(0, 500) },
+        `${templateId}@${version} is not a compatible version step from ${previous.version}.`,
+      );
+    }
+  }
+
   router.get("/", authorize(ctx, "template:read"), async (req, res, next) => {
     try {
       const query = releaseListQuerySchema.parse(req.query);
@@ -143,6 +171,7 @@ export function releasesRouter(ctx: AppContext, service: GenerationService): Rou
           "The package failed certification checks.",
         );
       }
+      await requireCompatibleBump(input.templateId, input.version, template.rawManifest);
       const row = await prisma.templateRelease
         .create({
           data: {
@@ -199,6 +228,7 @@ export function releasesRouter(ctx: AppContext, service: GenerationService): Rou
           from: view(before),
           to: view(after),
           changes: diffManifests(before.manifest, after.manifest),
+          ...classifyBreakingChanges(before.manifest, after.manifest),
         },
       });
     } catch (error) {
@@ -332,6 +362,81 @@ export function releasesRouter(ctx: AppContext, service: GenerationService): Rou
         data: { lifecycle: "DEPRECATED", rowVersion: { increment: 1 } },
       });
       res.json({ release: releaseView(updated) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /**
+   * Release rollback (TPL-PUB-05): the current release is deprecated (pointing at the version rolled back to) and
+   * the catalog item is moved back to an earlier released version whose library content still matches its
+   * ledger digest, in one transaction. Projects already generated keep working; new generations use the target.
+   */
+  router.post("/:id/rollback", authorize(ctx, "template:approve"), async (req, res, next) => {
+    try {
+      const input = rollbackReleaseSchema.parse(req.body);
+      const row = await load(String(req.params.id));
+      if (row.status !== "RELEASED")
+        throw conflict(`This release is ${row.status}; only a RELEASED version can be rolled back.`);
+      if (compareSemver(input.toVersion, row.version) >= 0) {
+        throw validationFailed({ toVersion: "Roll back to an earlier version than the current release." });
+      }
+      const target = await prisma.templateRelease.findUnique({
+        where: { templateId_version: { templateId: row.templateId, version: input.toVersion } },
+      });
+      if (!target || target.status !== "RELEASED") {
+        throw validationFailed({ toVersion: "The rollback target must be a released, non-deprecated version." });
+      }
+      const content = await service.library.get(target.templateId, target.version);
+      if (!content || !isUsable(content) || content.digest !== target.contentDigest) {
+        throw notEligible(
+          `${target.templateId}@${target.version} content is missing or differs from its release record.`,
+        );
+      }
+      const item = await prisma.catalogItem.findUnique({ where: { slug: row.templateId } });
+      if (!item || item.sourceType !== "AUTHORED" || item.version !== row.version) {
+        throw conflict(`The catalog does not currently serve ${row.templateId}@${row.version}; nothing to roll back.`);
+      }
+      const now = ctx.now();
+      const [updated] = await prisma.$transaction(async (tx) => {
+        const moved = await tx.templateRelease.updateMany({
+          where: { id: row.id, status: "RELEASED" },
+          data: {
+            status: "DEPRECATED",
+            deprecatedAt: now,
+            deprecationReason: `Rolled back to ${target.version}: ${input.reason}`.slice(0, 500),
+            replacedByVersion: target.version,
+            rowVersion: { increment: 1 },
+          },
+        });
+        if (moved.count !== 1) throw conflict("This release changed while rolling back. Reload and try again.");
+        const pointed = await tx.catalogItem.updateMany({
+          where: { id: item.id, version: row.version, rowVersion: item.rowVersion },
+          data: {
+            version: target.version,
+            contentDigest: target.contentDigest,
+            lifecycle: "ACTIVE",
+            trustStatus: "TRUSTED",
+            rowVersion: { increment: 1 },
+          },
+        });
+        if (pointed.count !== 1) throw conflict("The catalog item changed while rolling back. Reload and try again.");
+        return [await tx.templateRelease.findUniqueOrThrow({ where: { id: row.id } })];
+      });
+      await audit(ctx, req, {
+        action: "template.release.rollback",
+        outcome: "SUCCESS",
+        targetType: "template_release",
+        targetId: row.id,
+        metadata: {
+          templateId: row.templateId,
+          from: row.version,
+          to: target.version,
+          catalogItemId: item.id,
+          reason: input.reason,
+        },
+      });
+      res.json({ release: releaseView(updated), item: { id: item.id, version: target.version } });
     } catch (error) {
       next(error);
     }

@@ -7,12 +7,16 @@ async function ensureLandingApproved(page: Page) {
   const library = page.getByRole("list", { name: "Library templates" });
   const approve = library.getByRole("button", { name: /Approve Business landing page v1\.0\.0/ });
   // The first catalog load can be slow while the dev server warms up.
-  await expect(library.getByText("Business landing page")).toBeVisible({ timeout: 30_000 });
+  // The library lists every version (1.0.0 and 1.1.0); this journey uses 1.0.0.
+  await expect(library.getByText("Business landing page").first()).toBeVisible({ timeout: 30_000 });
   if (await approve.isVisible()) {
     await approve.click();
     await expect(page.getByText("Business landing page v1.0.0 is approved and active.")).toBeVisible();
   }
-  const landingTemplate = library.getByRole("listitem").filter({ hasText: "Business landing page" });
+  const landingTemplate = library
+    .getByRole("listitem")
+    .filter({ hasText: "Business landing page" })
+    .filter({ hasText: "v1.0.0" });
   await expect(landingTemplate.getByText("In catalog")).toBeVisible();
 }
 
