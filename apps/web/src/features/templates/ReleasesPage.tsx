@@ -1,4 +1,4 @@
-import type { TemplateReleaseView, TemplateSummaryView } from "@asaa/contracts";
+import { compareSemver, type TemplateReleaseView, type TemplateSummaryView } from "@asaa/contracts";
 import { useState, type FormEvent } from "react";
 import { EmptyState, ErrorState, Field, LoadingState, PageHeader } from "@/components/common";
 import {
@@ -209,6 +209,32 @@ export function ReleasesPage() {
                           Deprecate {name}
                         </Button>
                       )}
+                      {row.status === "RELEASED" &&
+                        canApprove &&
+                        (() => {
+                          // Roll back to the newest earlier version that is still released.
+                          const target = released
+                            .filter(
+                              (other) =>
+                                other.templateId === row.templateId && compareSemver(other.version, row.version) < 0,
+                            )
+                            .sort((a, b) => compareSemver(b.version, a.version))[0];
+                          if (!target) return null;
+                          return (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy || !note.trim()}
+                              onClick={() =>
+                                void act(`Rolled back to ${target.version}.`, () =>
+                                  post(`/${row.id}/rollback`, { toVersion: target.version, reason: note }),
+                                )
+                              }
+                            >
+                              Roll back {name} to {target.version}
+                            </Button>
+                          );
+                        })()}
                       {canApprove && (row.status === "IN_REVIEW" || row.status === "RELEASED") && (
                         <Field
                           label={

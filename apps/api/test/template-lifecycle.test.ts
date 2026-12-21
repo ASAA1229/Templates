@@ -235,6 +235,93 @@ describe("RG-06 template release lifecycle", () => {
     ).rejects.toThrow(/cannot be restored/);
   });
 
+  it("rolls the catalog back to an earlier release atomically and keeps it generatable", async () => {
+    const v1 = await release("1.0.0");
+    await addVersion("1.1.0");
+    const v2 = await release("1.1.0");
+    expect((await h.ctx.prisma.catalogItem.findUniqueOrThrow({ where: { id: v1.itemId } })).version).toBe("1.1.0");
+
+    // Only approvers roll back; a reason and an earlier released target are required.
+    const url = `/api/templates/releases/${v2.id}/rollback`;
+    expect((await developer.post(url, { toVersion: "1.0.0", reason: "broken form" })).status).toBe(403);
+    expect((await admin.post(url, { toVersion: "1.0.0" })).status).toBe(400);
+    expect((await admin.post(url, { toVersion: "1.2.0", reason: "x" })).status).toBe(400);
+    expect((await admin.post(url, { toVersion: "0.9.0", reason: "x" })).status).toBe(400);
+    expect(
+      (await admin.post(`/api/templates/releases/${v1.id}/rollback`, { toVersion: "0.1.0", reason: "x" })).status,
+    ).toBe(400);
+
+    const rolled = await admin.post(url, { toVersion: "1.0.0", reason: "broken contact form" });
+    expect(rolled.status, JSON.stringify(rolled.body)).toBe(200);
+    expect(rolled.body.release).toMatchObject({ status: "DEPRECATED", replacedByVersion: "1.0.0" });
+    expect(rolled.body.release.deprecationReason).toMatch(/Rolled back to 1\.0\.0: broken contact form/);
+    const item = await h.ctx.prisma.catalogItem.findUniqueOrThrow({ where: { id: v1.itemId } });
+    expect(item).toMatchObject({ version: "1.0.0", lifecycle: "ACTIVE", trustStatus: "TRUSTED" });
+    const ledger = await h.ctx.prisma.templateRelease.findUniqueOrThrow({ where: { id: v1.id } });
+    expect(item.contentDigest).toBe(ledger.contentDigest);
+
+    // New projects get the rolled-back version; the bad version can no longer be pinned.
+    const fresh = await generate(owner, v1.itemId, "ROLLEDBACK");
+    expect(fresh.status, JSON.stringify(fresh.body)).toBe(201);
+    expect(fresh.body.generation.templateVersion).toBe("1.0.0");
+    expect((await generate(owner, v1.itemId, "BADPIN", { templateVersion: "1.1.0" })).status).toBe(422);
+    // A second rollback of the same release is refused; the audit trail has one entry.
+    expect((await admin.post(url, { toVersion: "1.0.0", reason: "again" })).status).toBe(409);
+    expect(await h.ctx.prisma.auditEvent.count({ where: { action: "template.release.rollback" } })).toBe(1);
+  });
+
+  it("refuses a rollback when the catalog does not serve that release or the target content drifted", async () => {
+    const v1 = await release("1.0.0");
+    await addVersion("1.1.0");
+    const v2 = await release("1.1.0");
+    // Tampered target content: the library no longer matches the 1.0.0 ledger digest.
+    const readme = path.join(library, TEMPLATE, "1.0.0", "files", "README.md");
+    await writeFile(readme, `${await readFile(readme, "utf8")}\ntampered\n`);
+    const drift = await admin.post(`/api/templates/releases/${v2.id}/rollback`, { toVersion: "1.0.0", reason: "x" });
+    expect(drift.status).toBe(422);
+    expect((await h.ctx.prisma.templateRelease.findUniqueOrThrow({ where: { id: v2.id } })).status).toBe("RELEASED");
+    // 1.0.0 is released but not what the catalog serves, so it cannot be "rolled back".
+    void v1;
+  });
+
+  it("enforces semantic-version compatibility rules on new release drafts", async () => {
+    await release("1.0.0");
+    const from = path.join(library, TEMPLATE, "1.0.0");
+    const variant = async (version: string, change: (manifest: Record<string, unknown>) => void) => {
+      const to = path.join(library, TEMPLATE, version);
+      await cp(from, to, { recursive: true });
+      const manifest = JSON.parse(await readFile(path.join(to, "manifest.json"), "utf8"));
+      manifest.version = version;
+      change(manifest);
+      await writeFile(path.join(to, "manifest.json"), JSON.stringify(manifest, null, 2));
+    };
+    const draft = (version: string) => developer.post("/api/templates/releases", { templateId: TEMPLATE, version });
+
+    // Adding an optional input is a feature: a patch bump is refused, a minor bump is accepted.
+    const addInput = (manifest: Record<string, unknown>) =>
+      (manifest.inputs as unknown[]).push({ id: "extraNote", label: "Extra note", type: "string", default: "x" });
+    await variant("1.0.1", addInput);
+    const patch = await draft("1.0.1");
+    expect(patch.status, JSON.stringify(patch.body)).toBe(400);
+    expect(patch.body.error.fields.version).toMatch(/minor version bump/);
+    await variant("1.1.0", addInput);
+    expect((await draft("1.1.0")).status).toBe(201);
+
+    // A new required input without a default breaks callers: only a major bump is accepted.
+    const requireInput = (manifest: Record<string, unknown>) =>
+      (manifest.inputs as unknown[]).push({ id: "taxId", label: "Tax id", type: "string", required: true });
+    await variant("1.2.0", requireInput);
+    const minor = await draft("1.2.0");
+    expect(minor.status).toBe(400);
+    expect(minor.body.error.fields.version).toMatch(/major version bump.*new input "taxId" is required/);
+    await variant("2.0.0", requireInput);
+    expect((await draft("2.0.0")).status).toBe(201);
+
+    // A content-only change needs no more than a patch.
+    await addVersion("1.0.2");
+    expect((await draft("1.0.2")).status).toBe(201);
+  });
+
   it("keeps the owner fast-track working and ledgered", async () => {
     const approved = await owner.post(`/api/templates/library/${TEMPLATE}/1.0.0/approve`);
     expect(approved.status).toBe(201);

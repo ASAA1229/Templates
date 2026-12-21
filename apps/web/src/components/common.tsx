@@ -1,8 +1,8 @@
-import { AlertTriangle, Inbox, RefreshCw } from "lucide-react";
+import { AlertTriangle, Inbox, Loader2, RefreshCw } from "lucide-react";
 import { useId, type ReactElement, type ReactNode } from "react";
 import { cloneElement } from "react";
 import { Link } from "react-router";
-import type { ApiError } from "@/lib/api";
+import { isWakingError, type ApiError } from "@/lib/api";
 import { Alert, Badge, Button, Label, Skeleton } from "@/components/ui";
 import { humanize } from "@/lib/utils";
 
@@ -70,7 +70,10 @@ export function EmptyState({ title, description, action }: { title: string; desc
 
 export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   return (
-    <Alert tone="danger" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Alert
+      tone={isWakingError(error) ? "warning" : "danger"}
+      className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    >
       <span className="flex items-start gap-2">
         <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
@@ -84,6 +87,35 @@ export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () =
         </Button>
       )}
     </Alert>
+  );
+}
+
+/**
+ * Shown while the API has not answered yet (a sleeping free-tier server takes up to about a minute to start).
+ * Checks are retried automatically; once they are used up, the person can try again by hand.
+ */
+export function WakingState({ gaveUp, onRetry }: { gaveUp: boolean; onRetry: () => void }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col items-center gap-3 rounded-xl border px-6 py-10 text-center"
+    >
+      {gaveUp ? (
+        <AlertTriangle aria-hidden="true" className="size-8 text-muted-foreground" />
+      ) : (
+        <Loader2 aria-hidden="true" className="size-8 animate-spin text-muted-foreground motion-reduce:animate-none" />
+      )}
+      <h2 className="text-base font-semibold">{gaveUp ? "The server is still starting" : "Waking the server"}</h2>
+      <p className="max-w-sm text-sm text-muted-foreground">
+        {gaveUp
+          ? "It has not answered yet. Check your connection, then try again."
+          : "The server sleeps when nobody has used it for a while. Starting it can take up to a minute; your data is safe and this page continues on its own."}
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        <RefreshCw aria-hidden="true" /> Try again
+      </Button>
+    </div>
   );
 }
 

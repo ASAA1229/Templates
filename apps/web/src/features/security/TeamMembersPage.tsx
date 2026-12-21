@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { EmptyState, LoadingState, PageHeader } from "@/components/common";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -11,6 +11,8 @@ type Member = {
   displayName: string;
   role: Role | "OWNER";
   isActive: boolean;
+  /** A single sign-on identity is linked (the provider subject itself is never sent to the browser). */
+  ssoLinked?: boolean;
   createdAt: string;
 };
 
@@ -77,6 +79,21 @@ export function TeamMembersPage() {
       await reload();
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : "Unable to update account status.");
+    }
+  }
+
+  /** Removes a member's single sign-on link (audited by the API). Owners and admins re-link from their Security page. */
+  async function unlinkSso(member: Member) {
+    if (!window.confirm(`Remove the single sign-on link for ${member.email}? They can still sign in with a password.`))
+      return;
+    setError("");
+    setMessage("");
+    try {
+      await api(`/auth/members/${member.id}/sso-subject`, { method: "PUT", body: { subject: null } });
+      setMessage(`Single sign-on link removed for ${member.email}.`);
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "Unable to remove the single sign-on link.");
     }
   }
 
@@ -201,8 +218,15 @@ export function TeamMembersPage() {
                     {member.email} · {member.role}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="text-sm">{member.isActive ? "Active" : "Deactivated"}</span>
+                  {member.ssoLinked && <Badge tone="success">Single sign-on linked</Badge>}
+                  {member.ssoLinked &&
+                    (owner?.role === "OWNER" || (member.role !== "ADMIN" && member.role !== "OWNER")) && (
+                      <Button size="sm" variant="outline" onClick={() => void unlinkSso(member)}>
+                        Unlink sign-on
+                      </Button>
+                    )}
                   {member.role !== "OWNER" && (
                     <>
                       {(owner?.role === "OWNER" || member.role !== "ADMIN") && (
