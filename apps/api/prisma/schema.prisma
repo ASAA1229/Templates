@@ -48,6 +48,7 @@ model Owner {
   presence                  ProjectPresence[]
   passwordResetTokens       PasswordResetToken[] @relation("PasswordResetOwner")
   issuedPasswordResetTokens PasswordResetToken[] @relation("PasswordResetIssuer")
+  templateDrafts            TemplateDraft[]
 }
 
 /// Server-side session. Only a SHA-256 of the opaque cookie token is stored.
@@ -675,4 +676,41 @@ model ConnectorRevocation {
   connectorId String   @id @db.VarChar(40)
   revokedById String?  @db.Uuid
   revokedAt   DateTime @default(now()) @db.Timestamptz(3)
+}
+
+enum TemplateDraftStatus {
+  DRAFT
+  SUBMITTED
+}
+
+/// Template authoring draft (D3.1-D3.4). Stored in the database so drafts survive restarts and redeploys of hosts
+/// with ephemeral disks. The manifest is kept as the exact JSON text the author saved.
+model TemplateDraft {
+  id           String              @id @default(uuid()) @db.Uuid
+  ownerId      String              @db.Uuid
+  owner        Owner               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  templateId   String              @db.VarChar(80)
+  version      String              @db.VarChar(40)
+  manifestText String
+  aiGenerated  Boolean             @default(false)
+  aiFiles      String[]            @default([])
+  status       TemplateDraftStatus @default(DRAFT)
+  /// Optimistic concurrency token: every edit must name the revision it was based on.
+  revision     Int                 @default(1)
+  submissionId String?             @db.Uuid
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @default(now()) @db.Timestamptz(3)
+  files        TemplateDraftFile[]
+
+  @@index([ownerId, updatedAt])
+}
+
+/// One source file of a template draft, keyed by its posix path inside files/.
+model TemplateDraftFile {
+  draftId String        @db.Uuid
+  draft   TemplateDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  path    String        @db.VarChar(512)
+  content Bytes
+
+  @@id([draftId, path])
 }
