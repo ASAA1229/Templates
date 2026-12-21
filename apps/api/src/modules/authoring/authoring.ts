@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   AUTHORING_LIMITS,
@@ -18,31 +18,58 @@ import {
   type DraftView,
   type TemplateManifest,
 } from "@asaa/contracts";
+import type { Prisma, TemplateDraft } from "@prisma/client";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { scanForSecrets } from "../../certification/secret-scan.js";
 import type { AppContext } from "../../context.js";
-import { conflict, forbidden, notEligible, notFound, validationFailed } from "../../lib/errors.js";
+import { AppError, conflict, forbidden, notEligible, notFound, validationFailed } from "../../lib/errors.js";
 import { aiComplete, type AiFetch } from "../ai/ai.js";
 import { audit } from "../audit/audit.service.js";
 import { authorize } from "../auth/policy.js";
-import { contentDigest, loadTemplate, TemplateLibrary } from "../generation/library.js";
+import { assessTemplate, contentDigest, loadTemplate, TemplateLibrary } from "../generation/library.js";
 import { EXCLUDED_DIRS, isCredentialFile } from "../generation/project-template-submissions.js";
 
-const UUID = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface DraftRecord {
-  id: string;
-  ownerId: string;
-  templateId: string;
-  version: string;
-  aiGenerated: boolean;
-  aiFiles: string[];
-  status: "DRAFT" | "SUBMITTED";
-  revision: number;
-  submissionId: string | null;
-  createdAt: string;
-  updatedAt: string;
+type DraftRecord = TemplateDraft;
+
+/** Shape of draft.json written by releases that kept drafts on disk (imported once into the database). */
+const legacyRecordSchema = z.object({
+  id: z.string().regex(UUID),
+  ownerId: z.string().regex(UUID),
+  templateId: z.string().min(1).max(80),
+  version: z.string().min(1).max(40),
+  aiGenerated: z.boolean(),
+  aiFiles: z.array(z.string()),
+  status: z.enum(["DRAFT", "SUBMITTED"]),
+  revision: z.number().int().min(1),
+  submissionId: z.string().regex(UUID).nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+const staleDraft = () => conflict("This draft changed since you opened it. Reload and apply your edit again.");
+
+/** Stored manifest text: pretty-printed JSON with a trailing newline, exactly what a submission receives. */
+const manifestJson = (manifest: unknown) => `${JSON.stringify(manifest, null, 2)}\n`;
+
+/** Prisma Bytes columns take a plain ArrayBuffer-backed Uint8Array. */
+const stored = (bytes: Buffer): Uint8Array<ArrayBuffer> => new Uint8Array(bytes);
+
+const readRawManifest = (record: DraftRecord): unknown => JSON.parse(record.manifestText);
+
+/** A storage failure while staging a submission. Permission or capacity problems become 503 without details. */
+function storageError(error: unknown): unknown {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code && ["EACCES", "EPERM", "EROFS", "ENOSPC", "EDQUOT"].includes(code)) {
+    return new AppError(
+      503,
+      "UNAVAILABLE",
+      "Submissions cannot be stored on this server right now. Your draft is saved; try again later or tell an administrator.",
+    );
+  }
+  return error;
 }
 
 const isManagement = (req: Request) => req.owner!.role === "OWNER" || req.owner!.role === "ADMIN";
@@ -99,13 +126,15 @@ export function extractJsonObject(text: string): unknown {
 
 /**
  * Template authoring workspace (D3.1 architecture, D3.2 visual editing, D3.3 source editing, D3.4 AI-assisted creation).
- * A draft is a manifest plus a files/ folder under <library>/.drafts/<id>, hidden from the catalogue and from
- * generation. The visual editor (metadata, inputs) and the source editor (files, raw manifest) write the same
+ * A draft is a manifest plus its source files, stored in the database (TemplateDraft / TemplateDraftFile) so drafts
+ * survive restarts and redeploys on hosts whose disk is ephemeral or read-only. Drafts are hidden from the catalogue
+ * and from generation. The visual editor (metadata, inputs) and the source editor (files, raw manifest) write the same
  * manifest and are checked by the same library validation. Submitting stages the content for the existing review
  * pipeline; a template stays a draft until an authorized reviewer approves and publishes it.
  */
 export class AuthoringService {
   private readonly locks = new Map<string, Promise<unknown>>();
+  private legacyImport: Promise<void> | null = null;
 
   constructor(
     private readonly ctx: AppContext,
@@ -113,14 +142,12 @@ export class AuthoringService {
     private readonly doFetch: AiFetch = fetch,
   ) {}
 
-  private get draftsRoot() {
+  /** Drafts written by earlier releases as <library>/.drafts/<id>; read once and copied into the database. */
+  private get legacyDraftsRoot() {
     return path.join(this.ctx.config.TEMPLATE_LIBRARY_DIR, ".drafts");
   }
   private get submissionsRoot() {
     return path.join(this.ctx.config.TEMPLATE_LIBRARY_DIR, ".submissions");
-  }
-  private dirOf(id: string) {
-    return path.join(this.draftsRoot, id);
   }
 
   private serialize<T>(id: string, task: () => Promise<T>): Promise<T> {
@@ -130,13 +157,57 @@ export class AuthoringService {
     return next;
   }
 
+  /**
+   * Copy drafts that earlier releases kept on disk into the database, once per process. The files on disk are left
+   * untouched; drafts already in the database and drafts whose author no longer exists are skipped.
+   */
+  private importLegacyDrafts(): Promise<void> {
+    this.legacyImport ??= (async () => {
+      const entries = await readdir(this.legacyDraftsRoot, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (!entry.isDirectory() || !UUID.test(entry.name)) continue;
+        try {
+          const dir = path.join(this.legacyDraftsRoot, entry.name);
+          const record = legacyRecordSchema.parse(JSON.parse(await readFile(path.join(dir, "draft.json"), "utf8")));
+          if (record.id !== entry.name) continue;
+          if (await this.ctx.prisma.templateDraft.findUnique({ where: { id: record.id }, select: { id: true } }))
+            continue;
+          if (!(await this.ctx.prisma.owner.findUnique({ where: { id: record.ownerId }, select: { id: true } })))
+            continue;
+          const manifestText = await readFile(path.join(dir, "manifest.json"), "utf8");
+          const { files } = await loadTemplate(dir, record.templateId, record.version);
+          await this.ctx.prisma.templateDraft.create({
+            data: {
+              ...record,
+              manifestText,
+              createdAt: new Date(record.createdAt),
+              updatedAt: new Date(record.updatedAt),
+              files: { create: [...files].map(([file, content]) => ({ path: file, content: stored(content) })) },
+            },
+          });
+          this.ctx.logger.info("imported legacy template draft", { draftId: record.id });
+        } catch (error) {
+          this.ctx.logger.warn("legacy template draft not imported", {
+            draft: entry.name,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    })().catch((error: unknown) => {
+      this.legacyImport = null;
+      this.ctx.logger.warn("legacy template draft import failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+    return this.legacyImport;
+  }
+
   private async readRecord(id: string): Promise<DraftRecord> {
     if (!UUID.test(id)) throw notFound("Draft");
-    try {
-      return JSON.parse(await readFile(path.join(this.dirOf(id), "draft.json"), "utf8")) as DraftRecord;
-    } catch {
-      throw notFound("Draft");
-    }
+    await this.importLegacyDrafts();
+    const record = await this.ctx.prisma.templateDraft.findUnique({ where: { id } });
+    if (!record) throw notFound("Draft");
+    return record;
   }
 
   private async load(req: Request, id: string, access: "read" | "write"): Promise<DraftRecord> {
@@ -149,29 +220,29 @@ export class AuthoringService {
     return record;
   }
 
-  private async saveRecord(record: DraftRecord, ctx: { bumpRevision: boolean }): Promise<DraftRecord> {
-    const next = {
-      ...record,
-      revision: ctx.bumpRevision ? record.revision + 1 : record.revision,
-      updatedAt: this.ctx.now().toISOString(),
-    };
-    await writeFile(path.join(this.dirOf(record.id), "draft.json"), JSON.stringify(next, null, 2));
-    return next;
+  private async filesOf(id: string): Promise<Map<string, Buffer>> {
+    const rows = await this.ctx.prisma.templateDraftFile.findMany({ where: { draftId: id } });
+    return new Map(rows.map((row) => [row.path, Buffer.from(row.content)]));
   }
 
-  private async readManifest(id: string): Promise<TemplateManifest> {
-    const raw: unknown = JSON.parse(await readFile(path.join(this.dirOf(id), "manifest.json"), "utf8"));
-    return templateManifestSchema.parse(raw);
-  }
-
-  private async writeManifest(id: string, manifest: unknown) {
-    await writeFile(path.join(this.dirOf(id), "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  /**
+   * Apply an edit only if nobody changed the draft since `record` was read: the database row must still carry the
+   * same revision and still be a draft. This holds across processes, not just within this one.
+   */
+  private async commit(
+    tx: Prisma.TransactionClient,
+    record: DraftRecord,
+    data: Prisma.TemplateDraftUpdateManyMutationInput,
+  ): Promise<void> {
+    const result = await tx.templateDraft.updateMany({
+      where: { id: record.id, revision: record.revision, status: "DRAFT" },
+      data: { ...data, revision: { increment: 1 }, updatedAt: this.ctx.now() },
+    });
+    if (result.count !== 1) throw staleDraft();
   }
 
   private expect(record: DraftRecord, expectedRevision: number) {
-    if (record.revision !== expectedRevision) {
-      throw conflict("This draft changed since you opened it. Reload and apply your edit again.");
-    }
+    if (record.revision !== expectedRevision) throw staleDraft();
   }
 
   private summary(record: DraftRecord, manifest: { title: string; category: string }): DraftSummaryView {
@@ -184,34 +255,29 @@ export class AuthoringService {
       aiGenerated: record.aiGenerated,
       status: record.status,
       revision: record.revision,
-      createdAt: record.createdAt,
-      updatedAt: record.updatedAt,
+      createdAt: record.createdAt.toISOString(),
+      updatedAt: record.updatedAt.toISOString(),
       ownerId: record.ownerId,
     };
   }
 
   async list(req: Request): Promise<DraftSummaryView[]> {
-    const entries = await readdir(this.draftsRoot, { withFileTypes: true }).catch(() => []);
-    const drafts: DraftSummaryView[] = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !UUID.test(entry.name)) continue;
+    await this.importLegacyDrafts();
+    const records = await this.ctx.prisma.templateDraft.findMany({
+      where: isManagement(req) ? {} : { ownerId: req.owner!.id },
+      orderBy: { updatedAt: "desc" },
+    });
+    return records.map((record) => {
+      // A draft whose manifest is currently invalid is still listed with what we know.
+      let manifest = { title: record.templateId, category: "" };
       try {
-        const record = await this.readRecord(entry.name);
-        if (record.ownerId !== req.owner!.id && !isManagement(req)) continue;
-        drafts.push(this.summary(record, await this.readManifest(entry.name)));
+        const parsed = templateManifestSchema.safeParse(JSON.parse(record.manifestText));
+        if (parsed.success) manifest = parsed.data;
       } catch {
-        // A draft whose manifest is currently invalid is still listed with what we know.
-        try {
-          const record = await this.readRecord(entry.name);
-          if (record.ownerId === req.owner!.id || isManagement(req)) {
-            drafts.push(this.summary(record, { title: record.templateId, category: "" }));
-          }
-        } catch {
-          continue;
-        }
+        // keep the fallback
       }
-    }
-    return drafts.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return this.summary(record, manifest);
+    });
   }
 
   async get(req: Request, id: string): Promise<DraftView> {
@@ -219,10 +285,18 @@ export class AuthoringService {
     return this.view(record);
   }
 
+  private async assess(record: DraftRecord) {
+    return assessTemplate(
+      record.templateId,
+      record.version,
+      Buffer.from(record.manifestText, "utf8"),
+      await this.filesOf(record.id),
+    );
+  }
+
   private async view(record: DraftRecord): Promise<DraftView> {
-    const dir = this.dirOf(record.id);
-    const template = await loadTemplate(dir, record.templateId, record.version);
-    // loadTemplate reports identity mismatches against the folder name; for drafts identity lives in draft.json.
+    const template = await this.assess(record);
+    // Identity is checked against the draft record below rather than against a folder name.
     const problems = template.problems.filter((problem) => !problem.startsWith("Manifest identity"));
     const manifest = template.manifest;
     if (manifest && (manifest.id !== record.templateId || manifest.version !== record.version)) {
@@ -266,7 +340,6 @@ export class AuthoringService {
       throw validationFailed(fields, "Check the highlighted fields.");
     }
     const input = parsed.data;
-    const id = randomUUID();
     const maintainer = req.owner!.displayName;
     let manifest: Record<string, unknown>;
     let files: Map<string, Buffer>;
@@ -330,44 +403,29 @@ export class AuthoringService {
     }
     this.assertWithinLimits(files);
 
-    await mkdir(this.draftsRoot, { recursive: true });
-    const staging = path.join(this.draftsRoot, `.tmp-${id}`);
-    try {
-      await mkdir(path.join(staging, "files"), { recursive: true });
-      for (const [file, bytes] of files) {
-        const target = path.join(staging, "files", ...file.split("/"));
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, bytes, { flag: "wx" });
-      }
-      await writeFile(path.join(staging, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-      const now = this.ctx.now().toISOString();
-      const record: DraftRecord = {
-        id,
+    const now = this.ctx.now();
+    const record = await this.ctx.prisma.templateDraft.create({
+      data: {
+        id: randomUUID(),
         ownerId: req.owner!.id,
         templateId: input.slug,
         version,
+        manifestText: manifestJson(manifest),
         aiGenerated: input.mode === "ai",
         aiFiles,
-        status: "DRAFT",
-        revision: 1,
-        submissionId: null,
         createdAt: now,
         updatedAt: now,
-      };
-      await writeFile(path.join(staging, "draft.json"), JSON.stringify(record, null, 2));
-      await rename(staging, this.dirOf(id));
-    } catch (error) {
-      await rm(staging, { recursive: true, force: true });
-      throw error;
-    }
+        files: { create: [...files].map(([file, content]) => ({ path: file, content: stored(content) })) },
+      },
+    });
     await audit(this.ctx, req, {
       action: "template.draft_create",
       outcome: "SUCCESS",
       targetType: "template_draft",
-      targetId: id,
+      targetId: record.id,
       metadata: { templateId: input.slug, mode: input.mode, aiGenerated: input.mode === "ai", fileCount: files.size },
     });
-    return this.get(req, id);
+    return this.view(record);
   }
 
   private baseManifest(
@@ -428,7 +486,7 @@ export class AuthoringService {
     return this.serialize(id, async () => {
       const record = await this.load(req, id, "write");
       this.expect(record, input.expectedRevision);
-      const manifest = (await this.readRawManifest(id)) as Record<string, unknown>;
+      const manifest = readRawManifest(record) as Record<string, unknown>;
       const { expectedRevision: _revision, ...changes } = input;
       void _revision;
       Object.assign(
@@ -436,26 +494,22 @@ export class AuthoringService {
         Object.fromEntries(Object.entries(changes).filter(([key, value]) => key !== "license" && value !== undefined)),
       );
       if (changes.license) manifest.license = { ...(manifest.license as object), spdx: changes.license };
-      let next = record;
-      if (changes.version && changes.version !== record.version) next = { ...record, version: changes.version };
-      await this.writeManifest(id, manifest);
-      await this.saveRecord(next, { bumpRevision: true });
+      await this.ctx.prisma.$transaction((tx) =>
+        this.commit(tx, record, { manifestText: manifestJson(manifest), version: changes.version ?? record.version }),
+      );
       return this.view(await this.readRecord(id));
     });
-  }
-
-  private async readRawManifest(id: string): Promise<unknown> {
-    return JSON.parse(await readFile(path.join(this.dirOf(id), "manifest.json"), "utf8"));
   }
 
   async readFile(req: Request, id: string, file: string): Promise<{ path: string; content: string }> {
     await this.load(req, id, "read");
     const reason = unsafeSourcePath(file);
     if (reason) throw validationFailed({ path: reason });
-    const full = path.join(this.dirOf(id), "files", ...file.split("/"));
-    const stats = await lstat(full).catch(() => null);
-    if (!stats?.isFile() || stats.isSymbolicLink()) throw notFound("File");
-    return { path: file, content: await readFile(full, "utf8") };
+    const row = await this.ctx.prisma.templateDraftFile.findUnique({
+      where: { draftId_path: { draftId: id, path: file } },
+    });
+    if (!row) throw notFound("File");
+    return { path: file, content: Buffer.from(row.content).toString("utf8") };
   }
 
   async putFile(req: Request, id: string, raw: unknown): Promise<DraftView> {
@@ -474,18 +528,23 @@ export class AuthoringService {
       const bytes = Buffer.from(input.content, "utf8");
       if (total + bytes.length > AUTHORING_LIMITS.totalBytes)
         throw validationFailed({ path: "The draft would exceed the 2 MB limit." });
-      const target = path.join(this.dirOf(id), "files", ...input.path.split("/"));
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, bytes);
-      const manifest = (await this.readRawManifest(id)) as { files?: { source: string }[] };
+      const manifest = readRawManifest(record) as { files?: { source: string }[] };
+      let manifestText = record.manifestText;
       if (!manifest.files?.some((file) => file.source === input.path)) {
         manifest.files = [
           ...(manifest.files ?? []),
           { source: input.path, target: input.path, substitute: substituteFor(input.path) } as never,
         ];
-        await this.writeManifest(id, manifest);
+        manifestText = manifestJson(manifest);
       }
-      await this.saveRecord(record, { bumpRevision: true });
+      await this.ctx.prisma.$transaction(async (tx) => {
+        await this.commit(tx, record, { manifestText });
+        await tx.templateDraftFile.upsert({
+          where: { draftId_path: { draftId: id, path: input.path } },
+          create: { draftId: id, path: input.path, content: stored(bytes) },
+          update: { content: stored(bytes) },
+        });
+      });
       return this.view(await this.readRecord(id));
     });
   }
@@ -497,17 +556,18 @@ export class AuthoringService {
     return this.serialize(id, async () => {
       const record = await this.load(req, id, "write");
       this.expect(record, input.expectedRevision);
-      const target = path.join(this.dirOf(id), "files", ...input.path.split("/"));
-      const stats = await lstat(target).catch(() => null);
-      if (!stats?.isFile() || stats.isSymbolicLink()) throw notFound("File");
-      await rm(target);
-      const manifest = (await this.readRawManifest(id)) as { files?: { source: string }[] };
+      const key = { draftId_path: { draftId: id, path: input.path } };
+      if (!(await this.ctx.prisma.templateDraftFile.findUnique({ where: key, select: { path: true } })))
+        throw notFound("File");
+      const manifest = readRawManifest(record) as { files?: { source: string }[] };
       manifest.files = (manifest.files ?? []).filter((file) => file.source !== input.path);
-      await this.writeManifest(id, manifest);
-      await this.saveRecord(
-        { ...record, aiFiles: record.aiFiles.filter((file) => file !== input.path) },
-        { bumpRevision: true },
-      );
+      await this.ctx.prisma.$transaction(async (tx) => {
+        await this.commit(tx, record, {
+          manifestText: manifestJson(manifest),
+          aiFiles: record.aiFiles.filter((file) => file !== input.path),
+        });
+        await tx.templateDraftFile.delete({ where: key });
+      });
       return this.view(await this.readRecord(id));
     });
   }
@@ -529,8 +589,9 @@ export class AuthoringService {
       if (parsed.data.id !== record.templateId)
         throw validationFailed({ manifest: "The template id cannot be changed here." });
       if (parsed.data.kind !== "template") throw validationFailed({ manifest: "Only templates can be authored." });
-      await this.writeManifest(id, parsed.data);
-      await this.saveRecord({ ...record, version: parsed.data.version }, { bumpRevision: true });
+      await this.ctx.prisma.$transaction((tx) =>
+        this.commit(tx, record, { manifestText: manifestJson(parsed.data), version: parsed.data.version }),
+      );
       return this.view(await this.readRecord(id));
     });
   }
@@ -538,7 +599,9 @@ export class AuthoringService {
   async discard(req: Request, id: string): Promise<void> {
     await this.serialize(id, async () => {
       const record = await this.load(req, id, "write");
-      await rm(this.dirOf(id), { recursive: true, force: true });
+      // Files go with the draft (ON DELETE CASCADE). Only a still-unsubmitted draft is removed.
+      const removed = await this.ctx.prisma.templateDraft.deleteMany({ where: { id, status: "DRAFT" } });
+      if (removed.count !== 1) throw conflict("This draft was already submitted for review.");
       await audit(this.ctx, req, {
         action: "template.draft_discard",
         outcome: "SUCCESS",
@@ -575,24 +638,30 @@ export class AuthoringService {
           "Fix the draft's validation problems first.",
         );
       }
-      const dir = this.dirOf(id);
-      const template = await loadTemplate(dir, record.templateId, record.version);
-      const manifestBytes = await readFile(path.join(dir, "manifest.json"));
+      const template = await this.assess(record);
+      const manifestBytes = Buffer.from(record.manifestText, "utf8");
       const digest = contentDigest(manifestBytes, template.files);
       const submissionId = randomUUID();
-      await mkdir(this.submissionsRoot, { recursive: true });
+      // The review pipeline reads submissions from <library>/.submissions; the host must provide a writable folder.
       const staging = path.join(this.submissionsRoot, `.tmp-${submissionId}`);
+      const target = path.join(this.submissionsRoot, submissionId);
       try {
         await mkdir(path.join(staging, "files"), { recursive: true });
         await writeFile(path.join(staging, "manifest.json"), manifestBytes, { flag: "wx" });
         for (const [file, bytes] of template.files) {
-          const target = path.join(staging, "files", ...file.split("/"));
-          await mkdir(path.dirname(target), { recursive: true });
-          await writeFile(target, bytes, { flag: "wx" });
+          const out = path.join(staging, "files", ...file.split("/"));
+          await mkdir(path.dirname(out), { recursive: true });
+          await writeFile(out, bytes, { flag: "wx" });
         }
-        await rename(staging, path.join(this.submissionsRoot, submissionId));
+        await rename(staging, target);
       } catch (error) {
-        await rm(staging, { recursive: true, force: true });
+        await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+        throw storageError(error);
+      }
+      try {
+        await this.ctx.prisma.$transaction((tx) => this.commit(tx, record, { status: "SUBMITTED", submissionId }));
+      } catch (error) {
+        await rm(target, { recursive: true, force: true }).catch(() => undefined);
         throw error;
       }
       const manifest = view.manifest as TemplateManifest;
@@ -617,7 +686,6 @@ export class AuthoringService {
           aiReviewedBy: record.aiGenerated ? req.owner!.id : null,
         },
       });
-      await this.saveRecord({ ...record, status: "SUBMITTED", submissionId }, { bumpRevision: true });
       return { submissionId, draft: await this.view(await this.readRecord(id)) };
     });
   }
