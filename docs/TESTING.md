@@ -56,7 +56,7 @@ E2E: locally Playwright uses the installed Microsoft Edge (`PLAYWRIGHT_CHANNEL`,
 
 ## CI
 
-GitHub Actions `CI` (`.github/workflows/ci.yml`) uses an ephemeral `postgres:18.7` service and runs, in order: `npm install`, `audit:deps`, `db:deploy`, `validate`, `perf:budget`, `smoke`, `certify:templates`, Playwright. A second job packages and verifies the release archive and runs `validate:generated`; a third runs `check:container` and builds the production image without pushing. Reports are uploaded as artifacts for 14 days.
+GitHub Actions `CI` (`.github/workflows/ci.yml`) uses an ephemeral `postgres:18.7` service and runs on pushes to `new`, `dev`, `main`, `fix` and `test` and on pull requests into `new`, `dev` and `main`, in order: `npm install`, `audit:deps`, `db:deploy`, a migration drift check (`prisma migrate diff --from-url --to-schema-datamodel --exit-code`, fails when the migrated database does not match `schema.prisma`), `validate`, `perf:budget`, `smoke`, `certify:templates`, Playwright. A second job packages and verifies the release archive and runs `validate:generated`; a third runs `check:container` and builds the production image without pushing. Reports are uploaded as artifacts for 14 days.
 
 ## Jenkins
 
