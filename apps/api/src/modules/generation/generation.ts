@@ -9,6 +9,8 @@ import { TemplateLibrary } from "./library.js";
 
 const updateQuerySchema = z.object({ toVersion: z.string().regex(/^[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?$/) });
 
+const rollbackQuerySchema = z.object({ backup: z.string().min(1).max(200) });
+
 export function createGenerationService(ctx: AppContext): GenerationService {
   return new GenerationService(ctx, {
     library: new TemplateLibrary(ctx.config.TEMPLATE_LIBRARY_DIR),
@@ -125,6 +127,16 @@ export function generationsRouter(ctx: AppContext, service = createGenerationSer
       await service.load(req, String(req.params.id), "write");
       const { toVersion } = updateQuerySchema.parse(req.body);
       res.json(await service.applyUpdate(req, String(req.params.id), toVersion));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/:id/update-rollback", authorize(ctx, "generation:write"), async (req, res, next) => {
+    try {
+      await service.load(req, String(req.params.id), "write");
+      const { backup } = rollbackQuerySchema.parse(req.body);
+      res.json(await service.rollbackUpdate(req, String(req.params.id), backup));
     } catch (error) {
       next(error);
     }

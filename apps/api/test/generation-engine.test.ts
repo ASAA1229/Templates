@@ -72,6 +72,7 @@ describe("bundled template library", () => {
       "education-essential@1.0.0",
       "education-multisite@1.0.0",
       "landing-page@1.0.0",
+      "landing-page@1.1.0",
       "professional-booking@1.0.0",
       "professional-catalog@1.0.0",
       "professional-editorial@1.0.0",
@@ -119,6 +120,18 @@ describe("template content validation (library boundary)", () => {
     const template = await copy.load();
     expect(isUsable(template)).toBe(false);
     expect(template.problems.join(" ")).toMatch(/Requires generator 2\.x/);
+  });
+
+  it("accepts supported Node.js ranges and rejects anything else", async () => {
+    const copy = await scratchCopy("landing-page");
+    for (const node of [">=22", "^24.1", "~22.11.0", ">=22 <25", "24"]) {
+      await copy.saveManifest({ ...copy.manifest, compatibility: { generator: 1, node } });
+      expect((await copy.load()).problems, node).toEqual([]);
+    }
+    for (const node of ["latest", ">=22 || 20", "node 24", "*"]) {
+      await copy.saveManifest({ ...copy.manifest, compatibility: { generator: 1, node } });
+      expect((await copy.load()).problems.join(" "), node).toMatch(/is not a supported version range/);
+    }
   });
 
   it("rejects manifests whose identity does not match the folder", async () => {

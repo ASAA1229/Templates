@@ -461,10 +461,25 @@ export function authRouter(ctx: AppContext): Router {
   router.get("/members", requireOwner(), authorize(ctx, "identity:manage"), async (_req, res, next) => {
     try {
       const members = await ctx.prisma.owner.findMany({
-        select: { id: true, email: true, displayName: true, role: true, isActive: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          ssoSubject: true,
+        },
         orderBy: [{ role: "asc" }, { displayName: "asc" }],
       });
-      res.json({ members: members.map((member) => ({ ...member, createdAt: member.createdAt.toISOString() })) });
+      // Only whether a single sign-on identity is linked; the provider subject itself is not shown.
+      res.json({
+        members: members.map(({ ssoSubject, ...member }) => ({
+          ...member,
+          ssoLinked: Boolean(ssoSubject),
+          createdAt: member.createdAt.toISOString(),
+        })),
+      });
     } catch (error) {
       next(error);
     }

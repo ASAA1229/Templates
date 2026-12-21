@@ -152,6 +152,66 @@ describe("update API", () => {
     expect(await readFile(path.join(dir, "README.md"), "utf8")).toBe("my own readme");
   });
 
+  async function addFileInVersion(version: string) {
+    const to = path.join(library, TEMPLATE, version);
+    const manifest = JSON.parse(await readFile(path.join(to, "manifest.json"), "utf8"));
+    manifest.files.push({ source: "CHANGELOG.md", target: "CHANGELOG.md", substitute: "none" });
+    await writeFile(path.join(to, "manifest.json"), JSON.stringify(manifest, null, 2));
+    await writeFile(path.join(to, "files", "CHANGELOG.md"), `# ${version}\n`);
+  }
+
+  it("rolls an applied update back exactly, once, and records it", async () => {
+    const { generation, dir } = await project();
+    const original = await readFile(path.join(dir, "README.md"), "utf8");
+    await addVersion("1.1.0", "New in 1.1.0.");
+    await addFileInVersion("1.1.0");
+    await release("1.1.0");
+    const applied = await owner.post(`/api/generations/${generation.id}/update`, { toVersion: "1.1.0" });
+    expect(applied.status, JSON.stringify(applied.body)).toBe(200);
+    expect([...applied.body.applied].sort()).toEqual(["CHANGELOG.md", "README.md"]);
+    const record = JSON.parse(await readFile(path.join(dir, ...`${applied.body.backup}.json`.split("/")), "utf8"));
+    expect(record).toMatchObject({ schemaVersion: 1, fromVersion: "1.0.0", toVersion: "1.1.0", rolledBackAt: null });
+
+    const rollback = await owner.post(`/api/generations/${generation.id}/update-rollback`, {
+      backup: applied.body.backup,
+    });
+    expect(rollback.status, JSON.stringify(rollback.body)).toBe(200);
+    expect(rollback.body).toMatchObject({ restoredVersion: "1.0.0", conflicts: [] });
+    expect([...rollback.body.restored].sort()).toEqual(["CHANGELOG.md", "README.md"]);
+    expect(await readFile(path.join(dir, "README.md"), "utf8")).toBe(original);
+    await expect(readFile(path.join(dir, "CHANGELOG.md"))).rejects.toThrow();
+    // The project is byte-identical to its recorded generation again.
+    const verify = await owner.post(`/api/generations/${generation.id}/verify`);
+    expect(verify.body.verification.outputIntact).toBe(true);
+
+    const again = await owner.post(`/api/generations/${generation.id}/update-rollback`, {
+      backup: applied.body.backup,
+    });
+    expect(again.status).toBe(409);
+    expect(await h.ctx.prisma.auditEvent.count({ where: { action: "generation.update_rollback" } })).toBe(1);
+  });
+
+  it("never discards work done after the update and rejects unknown or unsafe backups", async () => {
+    const { generation, dir } = await project();
+    await addVersion("1.1.0", "New in 1.1.0.");
+    await addFileInVersion("1.1.0");
+    await release("1.1.0");
+    const applied = await owner.post(`/api/generations/${generation.id}/update`, { toVersion: "1.1.0" });
+    await writeFile(path.join(dir, "README.md"), "edited after the update");
+    const rollback = await owner.post(`/api/generations/${generation.id}/update-rollback`, {
+      backup: applied.body.backup,
+    });
+    expect(rollback.status).toBe(200);
+    expect(rollback.body).toMatchObject({ restored: ["CHANGELOG.md"], conflicts: ["README.md"] });
+    expect(await readFile(path.join(dir, "README.md"), "utf8")).toBe("edited after the update");
+
+    for (const backup of ["../../etc", ".asaa/backups/../../x", ".asaa/backups/2026-01-01T00-00-00-000Z-to-9.9.9"]) {
+      const response = await owner.post(`/api/generations/${generation.id}/update-rollback`, { backup });
+      expect(response.status, backup).toBe(404);
+    }
+    expect((await owner.post(`/api/generations/${generation.id}/update-rollback`, {})).status).toBe(400);
+  });
+
   it("refuses unreleased, deprecated, identical and malformed targets, and enforces roles", async () => {
     const { generation, v1 } = await project();
     await addVersion("1.1.0", "x");

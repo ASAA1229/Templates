@@ -14,7 +14,7 @@
 | TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | Current dependency audit passes; alert dashboard unavailable in this inspection. |
 | TPL-PW-07 | High | Operations | Document support ownership, compatibility matrix and recovery of published packages. | NOT STARTED | No operational acceptance evidence. |
 | TPL-PW-08 | High | Vercel/Render API integration | Verify the deployed web app's Render API target and health endpoint. | NOT VERIFIED | Vercel production static deployment READY; `/api` rewrite points to `asaa-templates-api.onrender.com`; Render blueprint says no service is created until owner connects; runtime health not verified. |
-| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | BLOCKED | Current CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts`; test expects inline `prisma migrate deploy` while `render.yaml` invokes `render-start.sh`. |
+| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | FIX IN REVIEW (`fix-render-start-and-sso-admin`) | Current CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts`; test expects inline `prisma migrate deploy` while `render.yaml` invokes `render-start.sh`. |
 
 ## Change-control note
 
@@ -44,4 +44,11 @@ PR #46's Organization gates run 49018612648 failed because the new-to-dev promot
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 - **TPL-PW-08 — Vercel/Render API integration (High, NOT VERIFIED):** production static deployment is READY, but `apps/web/vercel.json` rewrites `/api` to `asaa-templates-api.onrender.com`; `deploy/free-tier/render.yaml` states no service is created until the owner connects the repository. Verify the API health endpoint and deployment before treating the web app as end-to-end ready; do not provision it from this monitor.
-- **TPL-PW-09 — Render blueprint test contract (High, BLOCKED):** current new-head CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts` because it expects inline migration command text while `render.yaml` invokes `render-start.sh`. Inspect the script, update the assertion or command consistently, then rerun CI. PR #55 resolved the separate `apps/web/vercel.json` Prettier failure (CI #1033 / run 50361301209 passed).
+- **TPL-PW-09 — Render blueprint test contract (High, FIX IN REVIEW on `fix-render-start-and-sso-admin`):** current new-head CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts` because it expects inline migration command text while `render.yaml` invokes `render-start.sh`. Inspect the script, update the assertion or command consistently, then rerun CI. PR #55 resolved the separate `apps/web/vercel.json` Prettier failure (CI #1033 / run 50361301209 passed).
+
+## Capability assessment — 2026-12-20
+
+- Capability-level status now lives in [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md) (48 capabilities, verified percentages, gaps and priorities).
+- **TPL-PW-09 closed:** CI run 50503810639 on `new` head `ea281e9` passed every job after PR #69 aligned the Render start test.
+- **TPL-PW-08 update:** `https://asaa-templates-api.onrender.com/api/health` and `/api/health/ready` returned HTTP 200 on 2026-12-20. An end-to-end journey against the hosted stack is still not recorded (TPL-PUB-09).
+- **TPL-PW-05 progress (branch `fix-template-platform`):** release rollback (TPL-PUB-05), generated-project update rollback (TPL-PUB-06) and semantic-version compatibility rules for new releases (TPL-VER-04) are implemented with tests. External publication remains an owner decision (TPL-PUB-04).

@@ -85,9 +85,21 @@ describe("render.yaml free-tier static validation", () => {
   });
 
   it("runs migrations before start, matching the non-root image layout", () => {
+    // Render keeps the quotes of an inline "sh -c ..." command, so the sequence lives in a script copied into the
+    // image (COPY . . into /app) and the dockerCommand only runs it.
     const command = scalar("dockerCommand")!;
-    expect(command).toContain("prisma migrate deploy");
-    expect(command).toContain("node dist/server.js");
+    expect(command).toBe("sh /app/deploy/free-tier/render-start.sh");
+    const script = readFileSync(path.join(ROOT, "deploy/free-tier/render-start.sh"), "utf8");
+    expect(script).toMatch(/^#!\/bin\/sh/);
+    expect(script).toContain("set -e");
+    const migrate = script.indexOf("prisma migrate deploy --schema prisma/schema.prisma");
+    const start = script.indexOf("exec node dist/server.js");
+    expect(migrate).toBeGreaterThan(-1);
+    expect(start).toBeGreaterThan(migrate);
+    const dockerfile = readFileSync(path.join(ROOT, scalar("dockerfilePath")!), "utf8");
+    expect(dockerfile).toContain("COPY . .");
+    expect(dockerfile).toContain("WORKDIR /app/apps/api");
+    expect(readFileSync(path.join(ROOT, ".dockerignore"), "utf8")).not.toMatch(/^deploy\/?$/m);
     expect(existsSync(path.join(ROOT, "apps/api/prisma/schema.prisma"))).toBe(true);
   });
 });

@@ -27,7 +27,7 @@ const failedChecks = (report: Awaited<ReturnType<typeof certifyLibrary>>, id: st
 describe("RG-04 template certification", () => {
   it("certifies every bundled package against the committed lock", async () => {
     const report = await certifyLibrary(BUNDLED);
-    expect(report.summary.total).toBe(29);
+    expect(report.summary.total).toBe(30);
     const failures = report.packages.filter((pkg) => pkg.status !== "CERTIFIED");
     expect(
       failures.map((pkg) => `${pkg.id}: ${JSON.stringify(pkg.checks.filter((c) => c.status === "fail"))}`),

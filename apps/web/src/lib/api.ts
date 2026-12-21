@@ -14,6 +14,22 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The hosted API runs on a free instance that sleeps when idle and takes up to about a minute to start. While it
+ * starts, the web host's proxy answers 502/503/504 (or a non-JSON page), and the browser may fail to connect at all.
+ */
+export const WAKING_MESSAGE =
+  "The server is not answering yet. If it was idle it is probably starting up, which can take up to a minute. Try again shortly.";
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+/** True for failures that mean "the server is not up yet" rather than a real answer from the API. */
+export function isWakingError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.code === "NETWORK" || (GATEWAY_STATUSES.has(error.status) && error.requestId === undefined))
+  );
+}
+
 type Listener = () => void;
 const unauthenticatedListeners = new Set<Listener>();
 /** Notified when any call returns 401 so the app can return to sign-in. */
@@ -43,10 +59,14 @@ export async function api<T>(
     });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
-    throw new ApiError(0, "NETWORK", "Cannot reach the server. Check that the API is running.");
+    throw new ApiError(0, "NETWORK", WAKING_MESSAGE);
   }
   if (response.status === 204) return undefined as T;
   const payload = (await response.json().catch(() => null)) as (T & Partial<ApiErrorBody>) | null;
+  // A gateway error or a non-JSON page instead of an API answer: the proxy is waiting for the server to start.
+  if ((GATEWAY_STATUSES.has(response.status) && !payload?.error) || (response.ok && payload === null)) {
+    throw new ApiError(response.ok ? 503 : response.status, "UNAVAILABLE", WAKING_MESSAGE);
+  }
   if (!response.ok) {
     const error = payload?.error;
     if (response.status === 401 && !path.startsWith("/auth/login")) {
@@ -74,7 +94,7 @@ export async function apiDownload(path: string, body: unknown): Promise<string> 
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "NETWORK", "Cannot reach the server. Check that the API is running.");
+    throw new ApiError(0, "NETWORK", WAKING_MESSAGE);
   }
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null;

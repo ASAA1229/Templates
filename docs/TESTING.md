@@ -14,7 +14,7 @@ A test result counts as evidence only with its command, environment, commit SHA 
 | Browser E2E and accessibility | `apps/web/e2e/*.spec.ts` (journeys, generation, workspace, tools, 25-demo batch, responsive, reflow, axe accessibility, release lifecycle) | Playwright |
 | Smoke | `scripts/smoke.mjs` | Node |
 | Template certification | `apps/api/src/cli/certify-templates.ts` | Node |
-| Generated projects | `scripts/validate-generated.mjs` | Node (real `npm install`, build, test of each starter) |
+| Generated projects | `scripts/validate-generated.mjs` (pure checks in `scripts/generated-checks.mjs`) | Node: every version of every library template. Starters with a `package.json` get a real `npm install`, build, type check and test for the default inputs, each boolean both ways and each other select option. Static templates are generated with default and customized (HTML-hostile) inputs and checked for title, `lang`, unresolved placeholders, escaping and broken local links |
 | Packaged tools | `tools/env-snapshot/tests/` | Python `unittest` |
 
 ## Test database

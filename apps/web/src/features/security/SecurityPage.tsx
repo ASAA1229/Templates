@@ -17,6 +17,7 @@ import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { formatDateTime } from "@/lib/utils";
 import { MfaPanel } from "./MfaPanel";
+import { SsoLinkPanel } from "./SsoLinkPanel";
 
 /** Session management and password change (US-A02). */
 export function SecurityPage() {
@@ -40,7 +41,7 @@ export function SecurityPage() {
     <>
       <PageHeader
         title="Security"
-        description="Active sessions and password."
+        description="Active sessions, sign-in methods and password."
         breadcrumbs={[{ label: "Dashboard", to: "/" }, { label: "Security" }]}
       />
       {notice && (
@@ -117,6 +118,7 @@ export function SecurityPage() {
           </CardContent>
         </Card>
         <MfaPanel />
+        <SsoLinkPanel />
         <Card>
           <CardHeader>
             <CardTitle>Change password</CardTitle>

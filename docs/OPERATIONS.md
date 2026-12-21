@@ -61,6 +61,8 @@ The Jenkins pipeline can run `deploy.ps1` when the `DEPLOY_LOCAL_PROD` parameter
 
 `apps/web/vercel.json` is the config used by the Vercel web project: it rewrites `/api/*` to `https://asaa-templates-api.onrender.com` and serves `index.html` for other paths.
 
+The free Render instance sleeps when idle and takes up to about a minute to start. While it starts, the web app treats gateway errors (502/503/504 without an API error body), non-JSON pages and network failures as "waking": the session check is retried for about 90 seconds and protected pages show a "Waking the server" screen with a Try again button instead of sending a signed-in user to the sign-in page. Only a real `401` signs the browser out.
+
 These files create nothing by themselves; a service exists only once someone connects the repository in the provider. Whether the hosted services are live is recorded in the status documents, not here.
 
 ## Build/test job isolation
@@ -72,7 +74,7 @@ These files create nothing by themselves; a service exists only once someone con
 | Integration | Settings | State |
 |---|---|---|
 | Jenkins / Nexus connectors | `CONNECTOR_JENKINS_URL`, `CONNECTOR_JENKINS_JOBS`, `CONNECTOR_NEXUS_URL`, `CONNECTOR_NEXUS_REPOSITORIES`; credentials read at call time from `JENKINS_TOKEN` (`user:token`) and `NEXUS_TOKEN` (`user:password` or bearer). | Unset means only the local mock connectors exist. The HTTP adapters in `apps/api/src/integrations/http-connectors.ts` are tested against local protocol fakes only; a live run needs an authorized endpoint, a minimal-permission service account and allow-listed jobs/repositories. Paid Nexus is paused. |
-| Single sign-on (OIDC code flow + PKCE) | `TEMPLATES_OIDC_ISSUER`, `TEMPLATES_OIDC_CLIENT_ID`, `TEMPLATES_OIDC_CLIENT_SECRET`. Redirect URI is `WEB_ORIGIN` + `/api/auth/sso/callback`. | Off unless all three are set. Signs in existing local accounts only (verified email or explicit subject link); roles stay in Templates. The issuer must be HTTPS (loopback HTTP allowed); a trailing slash is accepted. |
+| Single sign-on (OIDC code flow + PKCE) | `TEMPLATES_OIDC_ISSUER`, `TEMPLATES_OIDC_CLIENT_ID`, `TEMPLATES_OIDC_CLIENT_SECRET`. Redirect URI is `WEB_ORIGIN` + `/api/auth/sso/callback`. | Off unless all three are set. Signs in existing local accounts only (verified email or explicit subject link); roles stay in Templates. OWNER/ADMIN accounts are never linked by email: a signed-in member links their own identity from Security → Single sign-on (`POST /api/auth/sso/link`, re-confirms password and MFA code, audited as `auth.sso.link`), and the owner can unlink members from Team members (`PUT /api/auth/members/:id/sso-subject`). Once linked, the same provider account opens the same Templates account on every device. The issuer must be HTTPS (loopback HTTP allowed); a trailing slash is accepted. |
 | ASAA ecosystem events (`asaa.event.v1`) | `ASAA_EVENTS_URL`, `ASAA_ORG_ID`, and either `ASAA_EVENTS_TOKEN` or `ASAA_EVENTS_TOKEN_URL` + `ASAA_EVENTS_CLIENT_ID` + `ASAA_EVENTS_CLIENT_SECRET`. | Disabled unless fully configured. Events go through a database outbox with retries and retention. HTTPS required unless loopback. |
 | Service manifest | `GET /.well-known/asaa-service` | Implemented; schema in `contracts/asaa-ecosystem/v1/service-manifest.schema.json`. |
 | AI suggestions / JARVIS features | `AI_ENABLED`, `AI_PROVIDER` (`ollama` or `jarvis`), `OLLAMA_URL`, `OLLAMA_MODEL`, `JARVIS_AI_URL`, `JARVIS_AI_KEY`, `JARVIS_FEATURES_ENABLED`. | Off by default; local endpoints only. |
@@ -91,3 +93,8 @@ These files create nothing by themselves; a service exists only once someone con
 4. Restore from a verified backup into an isolated database first and validate it.
 5. Get owner approval before restoring production traffic or destructive remediation.
 6. Record root cause, actions, residual risk and preventive tests.
+
+## Template release and project-update rollback
+
+- **Bad template release:** an OWNER or ADMIN calls `POST /api/templates/releases/<release id>/rollback` with `{ "toVersion": "<earlier released version>", "reason": "..." }`, or uses "Roll back" on the Template releases page. In one transaction the current release becomes DEPRECATED (pointing at the target) and the catalogue item moves back to the target version. The target must still be RELEASED and its library content must match its recorded digest. Projects already generated are not changed; new generations use the target. Audit action: `template.release.rollback`.
+- **Bad project update:** `POST /api/generations/<id>/update` returns a `backup` reference (`.asaa/backups/<stamp>-to-<version>`). `POST /api/generations/<id>/update-rollback` with `{ "backup": "<reference>" }` restores replaced and removed files and deletes added ones. A file edited after the update is reported in `conflicts` and left alone. A backup can be rolled back once. Audit action: `generation.update_rollback`.

@@ -20,7 +20,7 @@ import type { AppContext } from "../../context.js";
 import { AppError, conflict, notEligible, notFound, validationFailed } from "../../lib/errors.js";
 import { audit } from "../audit/audit.service.js";
 import { planUpdate, type UpdatePlan } from "./update-plan.js";
-import { applyChanges, readCurrentFiles } from "./update-service.js";
+import { applyChanges, BACKUP_ROOT, readCurrentFiles, rollbackChanges } from "./update-service.js";
 import { buildProjectArchive } from "../export/archive.js";
 import { catalogView } from "../catalog/catalog.js";
 import { snapshot } from "../requirements/requirements.js";
@@ -808,8 +808,12 @@ export class GenerationService {
     const { generation, directory, plan, targetMap } = await this.updateContext(req, id, toVersion, "write");
     if (generation.project.archivedAt) throw conflict("Restore the project before updating it.");
     const stamp = this.ctx.now().toISOString().replace(/[:.]/g, "-");
-    const backup = `.asaa/backups/${stamp}-to-${toVersion}`;
-    const { applied, skipped } = await applyChanges(directory, backup, plan.entries, targetMap);
+    const backup = `${BACKUP_ROOT}/${stamp}-to-${toVersion}`;
+    const { applied, skipped } = await applyChanges(directory, backup, plan.entries, targetMap, {
+      fromVersion: generation.templateVersion,
+      toVersion,
+      createdAt: this.ctx.now().toISOString(),
+    });
     await audit(this.ctx, req, {
       action: "generation.update",
       outcome: "SUCCESS",
@@ -824,6 +828,30 @@ export class GenerationService {
       },
     });
     return { applied, skipped, backup };
+  }
+
+  /** Undo an applied template update from its backup; files changed after the update are reported, not touched. */
+  async rollbackUpdate(req: Request, id: string, backup: string) {
+    const generation = await this.load(req, id, "write");
+    if (generation.project.archivedAt) throw conflict("Restore the project before rolling back an update.");
+    const directory = await resolveOutputDir(this.options.outputRoot, generation.outputDir);
+    if (!directory) throw conflict("The project's output folder is unavailable.");
+    const { record, restored, conflicts } = await rollbackChanges(directory, backup, this.ctx.now());
+    await audit(this.ctx, req, {
+      action: "generation.update_rollback",
+      outcome: conflicts.length === 0 ? "SUCCESS" : "FAILURE",
+      targetType: "project",
+      targetId: generation.projectId,
+      metadata: {
+        generationId: generation.id,
+        backup,
+        from: record.toVersion,
+        to: record.fromVersion,
+        restored: restored.length,
+        conflicts: conflicts.length,
+      },
+    });
+    return { backup, restoredVersion: record.fromVersion, restored, conflicts };
   }
 
   /** Safe, complete ZIP hand-off of a generated project (RG-08). Requires read access to the project. */

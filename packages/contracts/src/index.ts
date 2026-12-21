@@ -805,6 +805,11 @@ export const deprecateReleaseSchema = z.object({
   reason: required(500, "Reason"),
   replacedByVersion: semver.optional(),
 });
+/** Roll the catalog back from the current release to an earlier released version of the same template. */
+export const rollbackReleaseSchema = z.object({
+  toVersion: semver,
+  reason: required(500, "Reason"),
+});
 export const releaseListQuerySchema = z.object({
   templateId: templateIdSchema.optional(),
   status: z.enum(RELEASE_STATUSES).optional(),
@@ -1625,4 +1630,133 @@ export interface ReleaseComparisonView {
     technologies: AddedRemoved;
     dependencies: AddedRemoved;
   };
+  /** Changes that can break projects or callers using the older version (see classifyBreakingChanges). */
+  breaking: string[];
+  /** Smallest semantic-version bump the changes require from `from` to `to`. */
+  requiredBump: SemverBump;
+}
+
+export type SemverBump = "major" | "minor" | "patch";
+
+const parseCore = (version: string) => version.split("-", 1)[0]!.split(".").map(Number) as [number, number, number];
+
+/** Which part of the version changed between two semantic versions ("none" when the cores are equal). */
+export function semverBump(from: string, to: string): SemverBump | "none" {
+  const [a, b, c] = parseCore(from);
+  const [x, y, z] = parseCore(to);
+  if (a !== x) return "major";
+  if (b !== y) return "minor";
+  if (c !== z) return "patch";
+  return "none";
+}
+
+/** Numeric comparison of semantic versions (pre-releases sort before their release). */
+export function compareSemver(left: string, right: string): number {
+  const a = parseCore(left);
+  const b = parseCore(right);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  const preA = left.includes("-") ? left.slice(left.indexOf("-") + 1) : "";
+  const preB = right.includes("-") ? right.slice(right.indexOf("-") + 1) : "";
+  if (preA === preB) return 0;
+  if (!preA) return 1;
+  if (!preB) return -1;
+  return preA < preB ? -1 : 1;
+}
+
+interface ManifestShape {
+  kind?: unknown;
+  projectType?: unknown;
+  inputs?: { id: string; type?: string; required?: boolean; default?: unknown; options?: { value: string }[] }[];
+  files?: { target?: string; when?: unknown }[];
+  compatibility?: { generator?: unknown; adapter?: unknown; node?: unknown };
+}
+
+const nodeFloor = (range: unknown): number | null => {
+  if (typeof range !== "string") return null;
+  const match = /(\d+)/.exec(range);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * Compatibility rules between two versions of one template (TPL-VER-04). A change is breaking when a project
+ * generated from, or an automation calling, the older version could fail or lose files with the newer one:
+ * an input removed or retyped, a select option removed, a new required input with no default, an
+ * unconditional output file dropped, a different kind/project type/adapter/generator, or a higher Node floor.
+ * Breaking changes need a major bump; any other manifest change needs at least a minor bump.
+ */
+export function classifyBreakingChanges(
+  fromRaw: unknown,
+  toRaw: unknown,
+): { breaking: string[]; requiredBump: SemverBump } {
+  const from = (fromRaw && typeof fromRaw === "object" ? fromRaw : {}) as ManifestShape;
+  const to = (toRaw && typeof toRaw === "object" ? toRaw : {}) as ManifestShape;
+  const breaking: string[] = [];
+  if (from.kind !== to.kind) breaking.push(`kind changed from ${String(from.kind)} to ${String(to.kind)}`);
+  if ((from.projectType ?? null) !== (to.projectType ?? null)) {
+    breaking.push(
+      `projectType changed from ${String(from.projectType ?? "none")} to ${String(to.projectType ?? "none")}`,
+    );
+  }
+  const fromCompat = from.compatibility ?? {};
+  const toCompat = to.compatibility ?? {};
+  if (fromCompat.generator !== toCompat.generator) {
+    breaking.push(`generator changed from ${String(fromCompat.generator)} to ${String(toCompat.generator)}`);
+  }
+  if ((fromCompat.adapter ?? "file-tree") !== (toCompat.adapter ?? "file-tree")) {
+    breaking.push(
+      `adapter changed from ${String(fromCompat.adapter ?? "file-tree")} to ${String(toCompat.adapter ?? "file-tree")}`,
+    );
+  }
+  const floorBefore = nodeFloor(fromCompat.node);
+  const floorAfter = nodeFloor(toCompat.node);
+  if (floorAfter !== null && (floorBefore === null || floorAfter > floorBefore)) {
+    breaking.push(`minimum Node.js raised from ${floorBefore ?? "any"} to ${floorAfter}`);
+  }
+  const before = new Map((from.inputs ?? []).map((input) => [input.id, input]));
+  const after = new Map((to.inputs ?? []).map((input) => [input.id, input]));
+  for (const [id, input] of before) {
+    const next = after.get(id);
+    if (!next) {
+      breaking.push(`input "${id}" removed`);
+      continue;
+    }
+    if (input.type !== next.type) breaking.push(`input "${id}" changed type from ${input.type} to ${next.type}`);
+    const kept = new Set((next.options ?? []).map((option) => option.value));
+    for (const option of input.options ?? []) {
+      if (!kept.has(option.value)) breaking.push(`input "${id}" option "${option.value}" removed`);
+    }
+    if (next.required && !input.required && next.default === undefined) {
+      breaking.push(`input "${id}" became required without a default`);
+    }
+  }
+  for (const [id, input] of after) {
+    if (!before.has(id) && input.required && input.default === undefined) {
+      breaking.push(`new input "${id}" is required and has no default`);
+    }
+  }
+  const unconditional = (manifest: ManifestShape) =>
+    new Set((manifest.files ?? []).filter((file) => !file.when && file.target).map((file) => file.target!));
+  const targetsAfter = new Set((to.files ?? []).map((file) => file.target));
+  for (const target of unconditional(from)) {
+    if (!targetsAfter.has(target)) breaking.push(`output file "${target}" removed`);
+  }
+  if (breaking.length > 0) return { breaking, requiredBump: "major" };
+  // New inputs, output files or dependency changes add capability: at least a minor bump.
+  const ids = (manifest: ManifestShape) => JSON.stringify((manifest.inputs ?? []).map((input) => input.id).sort());
+  const targets = (manifest: ManifestShape) => JSON.stringify((manifest.files ?? []).map((file) => file.target).sort());
+  const deps = (manifest: ManifestShape & { dependencies?: unknown }) => JSON.stringify(manifest.dependencies ?? []);
+  const featureChange = ids(from) !== ids(to) || targets(from) !== targets(to) || deps(from) !== deps(to);
+  return { breaking, requiredBump: featureChange ? "minor" : "patch" };
+}
+
+/** Whether moving from one version to another is a large enough bump for the required change. */
+export function bumpSatisfies(from: string, to: string, required: SemverBump): boolean {
+  if (compareSemver(to, from) <= 0) return false;
+  const actual = semverBump(from, to);
+  // Promoting a pre-release (1.0.0-rc.1 -> 1.0.0) finalises that version line; any change is allowed.
+  if (actual === "none") return from.includes("-");
+  const rank = { none: 0, patch: 1, minor: 2, major: 3 } as const;
+  // Pre-1.0 versions follow the usual convention: a minor bump may break.
+  const effective = parseCore(from)[0] === 0 && actual === "minor" ? "major" : actual;
+  return rank[effective] >= rank[required];
 }
