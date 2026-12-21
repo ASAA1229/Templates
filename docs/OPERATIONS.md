@@ -19,6 +19,7 @@ Default local endpoints: web `http://127.0.0.1:5000`, API `http://127.0.0.1:4000
 
 - `GET /api/health`: liveness plus a database check.
 - `GET /api/health/ready`: readiness. Checks the database, applied migrations (none failed or rolled back), template library readable and generation output writable. Returns 200 `ready` or 503 `not_ready` with per-check `ok`/`fail` and no paths or secrets.
+- `GET /.well-known/asaa-service`: unauthenticated service manifest. `commit` is the deployed commit SHA from `BUILD_COMMIT`, or Render's runtime `RENDER_GIT_COMMIT` when `BUILD_COMMIT` is not set; `null` when neither holds a valid SHA.
 
 `npm run smoke` checks both against a locally started build; `node scripts/smoke.mjs --url <base>` checks a running deployment.
 
