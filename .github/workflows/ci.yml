@@ -5,7 +5,8 @@ name: CI
 
 on:
   push:
-    branches: [new, dev, fix, test]
+    # main included so every merged main commit (the one Render deploys) gets its own CI run.
+    branches: [new, dev, main, fix, test]
   pull_request:
     branches: [new, dev, main]
   workflow_dispatch:
@@ -50,6 +51,9 @@ jobs:
         run: npm run audit:deps
       - name: Apply database migrations
         run: npm run db:deploy
+      - name: Migration drift check (migrated database matches schema.prisma)
+        working-directory: apps/api
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: Validate (format, lint, typecheck, unit + integration tests, build)
         run: npm run validate
       - name: Web bundle performance budget

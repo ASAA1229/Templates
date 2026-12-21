@@ -19,8 +19,14 @@ export function apiVersion(): string {
   return cachedVersion;
 }
 
-/** Build commit SHA when the build pipeline exports BUILD_COMMIT (7-40 hex chars); otherwise null. */
+/**
+ * Deployed commit SHA (7-40 hex chars), or null. BUILD_COMMIT (set by our own build pipeline) wins;
+ * otherwise RENDER_GIT_COMMIT, which Render sets at runtime for the commit being deployed.
+ */
 export function buildCommit(env: NodeJS.ProcessEnv = process.env): string | null {
-  const value = env.BUILD_COMMIT?.trim().toLowerCase();
-  return value && /^[0-9a-f]{7,40}$/.test(value) ? value : null;
+  for (const raw of [env.BUILD_COMMIT, env.RENDER_GIT_COMMIT]) {
+    const value = raw?.trim().toLowerCase();
+    if (value && /^[0-9a-f]{7,40}$/.test(value)) return value;
+  }
+  return null;
 }
