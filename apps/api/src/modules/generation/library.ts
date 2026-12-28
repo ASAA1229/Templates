@@ -150,17 +150,36 @@ function checkContent(manifest: TemplateManifest, files: Map<string, Buffer>, pr
   }
 }
 
+function emptyTemplate(id: string, version: string): LibraryTemplate {
+  return { id, version, manifest: null, rawManifest: null, files: new Map(), digest: null, problems: [] };
+}
+
+/** Parse and schema-check manifest bytes into the template. Returns false when the bytes are not JSON. */
+function applyManifest(template: LibraryTemplate, manifestBytes: Buffer): boolean {
+  const { problems } = template;
+  try {
+    template.rawManifest = JSON.parse(manifestBytes.toString("utf8"));
+  } catch {
+    problems.push("manifest.json is not valid JSON.");
+    return false;
+  }
+  const parsed = templateManifestSchema.safeParse(template.rawManifest);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues.slice(0, 10)) {
+      problems.push(`manifest ${issue.path.join(".") || "(root)"}: ${issue.message}`);
+    }
+  } else {
+    template.manifest = parsed.data;
+    if (parsed.data.id !== template.id || parsed.data.version !== template.version) {
+      problems.push(`Manifest identity ${parsed.data.id}@${parsed.data.version} does not match its folder.`);
+    }
+  }
+  return true;
+}
+
 export async function loadTemplate(versionDir: string, id: string, version: string): Promise<LibraryTemplate> {
-  const problems: string[] = [];
-  const template: LibraryTemplate = {
-    id,
-    version,
-    manifest: null,
-    rawManifest: null,
-    files: new Map(),
-    digest: null,
-    problems,
-  };
+  const template = emptyTemplate(id, version);
+  const { problems } = template;
   const manifestPath = path.join(versionDir, "manifest.json");
   const manifestStats = await lstat(manifestPath).catch(() => null);
   if (!manifestStats || !manifestStats.isFile() || manifestStats.isSymbolicLink()) {
@@ -172,24 +191,50 @@ export async function loadTemplate(versionDir: string, id: string, version: stri
     return template;
   }
   const manifestBytes = await readFile(manifestPath);
-  try {
-    template.rawManifest = JSON.parse(manifestBytes.toString("utf8"));
-  } catch {
-    problems.push("manifest.json is not valid JSON.");
+  if (!applyManifest(template, manifestBytes)) return template;
+  template.files = await readTemplateFiles(path.join(versionDir, "files"), problems);
+  if (template.manifest) checkContent(template.manifest, template.files, problems);
+  template.digest = contentDigest(manifestBytes, template.files);
+  return template;
+}
+
+/**
+ * Validate template content that is held in memory (for example an authoring draft stored in the database) with the
+ * same rules {@link loadTemplate} applies to content on disk.
+ */
+export function assessTemplate(
+  id: string,
+  version: string,
+  manifestBytes: Buffer,
+  source: Map<string, Buffer>,
+): LibraryTemplate {
+  const template = emptyTemplate(id, version);
+  const { problems } = template;
+  if (manifestBytes.length > LIBRARY_LIMITS.manifestBytes) {
+    problems.push(`manifest.json is larger than ${LIBRARY_LIMITS.manifestBytes} bytes.`);
     return template;
   }
-  const parsed = templateManifestSchema.safeParse(template.rawManifest);
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues.slice(0, 10)) {
-      problems.push(`manifest ${issue.path.join(".") || "(root)"}: ${issue.message}`);
-    }
-  } else {
-    template.manifest = parsed.data;
-    if (parsed.data.id !== id || parsed.data.version !== version) {
-      problems.push(`Manifest identity ${parsed.data.id}@${parsed.data.version} does not match its folder.`);
+  if (!applyManifest(template, manifestBytes)) return template;
+  let total = 0;
+  for (const name of [...source.keys()].sort()) {
+    const bytes = source.get(name)!;
+    const reason = unsafePathReason(name);
+    if (reason) {
+      problems.push(`files/${name}: ${reason}`);
+    } else if (bytes.length > LIBRARY_LIMITS.fileBytes) {
+      problems.push(`files/${name}: larger than ${LIBRARY_LIMITS.fileBytes} bytes.`);
+    } else if (template.files.size >= LIBRARY_LIMITS.files) {
+      problems.push(`Template has more than ${LIBRARY_LIMITS.files} files.`);
+      break;
+    } else {
+      total += bytes.length;
+      if (total > LIBRARY_LIMITS.totalBytes) {
+        problems.push(`Template content is larger than ${LIBRARY_LIMITS.totalBytes} bytes.`);
+        break;
+      }
+      template.files.set(name, bytes);
     }
   }
-  template.files = await readTemplateFiles(path.join(versionDir, "files"), problems);
   if (template.manifest) checkContent(template.manifest, template.files, problems);
   template.digest = contentDigest(manifestBytes, template.files);
   return template;

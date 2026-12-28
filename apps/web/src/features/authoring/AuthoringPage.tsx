@@ -1,6 +1,6 @@
 import type { DraftSummaryView } from "@asaa/contracts";
 import { Bot, FilePlus2, Copy, Sparkles } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import {
@@ -42,6 +42,9 @@ export function AuthoringPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // Synchronous guard: a second submit (Enter plus click, or a double click before the button re-renders disabled)
+  // must not POST a second draft. React state alone is not updated in time to stop it.
+  const inFlight = useRef(false);
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
 
@@ -49,6 +52,8 @@ export function AuthoringPage() {
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setErrors({});
     setMessage("");
@@ -75,6 +80,7 @@ export function AuthoringPage() {
         setMessage(cause.message);
       } else setMessage("Could not create the draft.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

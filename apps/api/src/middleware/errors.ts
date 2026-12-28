@@ -18,6 +18,15 @@ function send(res: Response, req: Request, error: AppError) {
   res.status(error.status).json(body);
 }
 
+/** Prisma codes for "cannot reach / connect to / time out on the database" (not query errors). */
+const DB_UNAVAILABLE_CODES = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+
+export function isDatabaseUnavailable(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientInitializationError) return true;
+  if (error instanceof Prisma.PrismaClientKnownRequestError) return DB_UNAVAILABLE_CODES.has(error.code);
+  return false;
+}
+
 /** Standardised error responses; internal details are logged, never returned. */
 export function errorHandler(ctx: AppContext) {
   // Express identifies error middleware by its four-argument signature.
@@ -33,6 +42,18 @@ export function errorHandler(ctx: AppContext) {
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return send(res, req, new AppError(409, "CONFLICT", "A record with that identifier already exists."));
+    }
+    if (isDatabaseUnavailable(error)) {
+      ctx.logger.error("database unavailable", {
+        requestId: req.requestId,
+        path: req.path,
+        error: error instanceof Error ? { name: error.name, message: error.message } : String(error),
+      });
+      return send(
+        res,
+        req,
+        new AppError(503, "UNAVAILABLE", "The database is not reachable right now. Try again shortly."),
+      );
     }
     const status = (error as { status?: number; type?: string })?.status;
     if (status === 413) return send(res, req, new AppError(413, "PAYLOAD_TOO_LARGE", "Request body is too large."));
