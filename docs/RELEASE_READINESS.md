@@ -4,9 +4,9 @@
 **Evidence head:** new / 53c9e8cdd748379a4578ef962035431f3644ced2  
 **Overall assessment:** **NO-GO for external publication — package CI is green, but user-facing acceptance and publishing approval remain open.**
 
-## Update — 2026-12-29
+## Update — 2026-12-30
 
-**Not a full GO:** signed-in journeys and publication approval are open. Version `8b6db16b` was promoted to `main` with owner approval. It is live. Automated tests: 577 passed, 0 failed, 2 skipped. What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-29). Where the gate table below differs, this update is newer.
+**Not a full GO:** signed-in journeys and publication approval are open. Version `8b6db16b` was promoted to `main` with owner approval. It is live. Automated tests: 577 passed, 0 failed, 2 skipped. What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-30). Where the gate table below differs, this update is newer.
 
 | Gate | State | Evidence |
 |---|---|---|
