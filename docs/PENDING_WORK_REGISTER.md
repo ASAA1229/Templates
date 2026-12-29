@@ -4,6 +4,8 @@
 **Reporting window:** 2026-12-13 Asia/Kolkata  
 **Evidence head:** new / 53c9e8cdd748379a4578ef962035431f3644ced2
 
+**Rows updated 2026-12-29:** TPL-PW-06, TPL-PW-08, TPL-PW-09. Other rows keep their 2026-12-14 to 2026-12-20 evidence.
+
 | ID | Priority | Area | Pending work | State | Evidence / acceptance required |
 |---|---|---|---|---|---|
 | TPL-PW-01 | High | Catalogue | Reconcile every industry/type package with catalogue metadata and UI discovery. | PARTIALLY COMPLETE | PR #50 registry integration merged; complete category coverage and discovery UAT open. |
@@ -11,10 +13,10 @@
 | TPL-PW-03 | High | Customization | Verify branding, content customization, extension points and compatibility across variants. | PARTIALLY COMPLETE | Generated starters build/test; manual cross-variant acceptance remains. |
 | TPL-PW-04 | Medium | Package quality | Preserve archive, certification, dependency and generated-project evidence on subsequent package changes. | VERIFIED COMPLETE for current head | Run 49104301854 passed all package-quality jobs. |
 | TPL-PW-05 | High | Publishing | Define and test approved publication, artifact retention, version promotion and rollback. | IMPLEMENTED BUT NOT VERIFIED | CI artifact uploaded; no external publication or release tag. |
-| TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | Current dependency audit passes; alert dashboard unavailable in this inspection. |
+| TPL-PW-06 | Medium | Security | Verify Dependabot/code-scanning alert dashboard independently of CI audit. | NOT VERIFIED | CI dependency audit passes and Dependabot shows no open alert. Code scanning is not set up for this repository. |
 | TPL-PW-07 | High | Operations | Document support ownership, compatibility matrix and recovery of published packages. | NOT STARTED | No operational acceptance evidence. |
-| TPL-PW-08 | High | Vercel/Render API integration | Verify the deployed web app's Render API target and health endpoint. | NOT VERIFIED | Vercel production static deployment READY; `/api` rewrite points to `asaa-templates-api.onrender.com`; Render blueprint says no service is created until owner connects; runtime health not verified. |
-| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | FIX IN REVIEW (`fix-render-start-and-sso-admin`) | Current CI #1049 / run 50399021056 fails `apps/api/test/deploy-render.test.ts`; test expects inline `prisma migrate deploy` while `render.yaml` invokes `render-start.sh`. |
+| TPL-PW-08 | High | Vercel/Render API integration | Verify the deployed web app's Render API target and health endpoint. | VERIFIED COMPLETE | Live web and API run `8b6db16b`; API and database health are ok and the sign-in page loads through the API (2026-12-29). The free service sleeps when idle and takes up to 85 seconds to wake. |
+| TPL-PW-09 | High | CI / Render blueprint test | Reconcile the Render start-command test with `render-start.sh` and rerun CI. | VERIFIED COMPLETE | CI 52539253176 passes every job on `main` `8b6db16b`. |
 
 ## Change-control note
 
