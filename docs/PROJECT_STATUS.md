@@ -5,6 +5,47 @@
 **Working branch:** new  
 **Code evidence head before this documentation update:** 53c9e8cdd748379a4578ef962035431f3644ced2
 
+## Testing status — 2026-12-29
+
+This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
+
+| Measure | Result |
+|---|---|
+| Version on `main` | `8b6db16b` |
+| Live on | API on Render, web on Vercel |
+| Automated tests | 577 passed, 0 failed, 2 skipped |
+| Coverage | API 87% of statements and 77% of branches; web 37% from unit tests |
+| CI | CI 52539253176 (no job skipped): all passed |
+| Features | 34 implemented with passing tests, 4 partly built, 2 built but awaiting verification, 7 not built, 1 planned (48 rows) |
+
+### Finalised
+
+On `main`, covered by checks, and confirmed working where it runs.
+
+- Signed-out visitors reach the sign-in page at desktop and phone width, also from a deep link.
+- The single sign-on button opens the Auth0 login page.
+- API and database health on the live service.
+
+### Implemented and tested
+
+On `main` with passing automated tests. Not yet confirmed by use on the live system.
+
+- Catalogue taxonomy rules, package certification and archive integrity.
+- Release rollback, generated-project update rollback and version compatibility rules.
+- Browser and accessibility tests in CI.
+- A load run of the API.
+
+### Implemented, testing pending
+
+- Signing in on the live site, and preview, filter, selection and customization journeys while signed in.
+- Manual compatibility and accessibility review across template variants.
+- External publication and its approval.
+- More web unit tests; coverage is low.
+
+### Not implemented or not complete
+
+- 7 missing and 1 planned capability, and the unfinished parts of 4 more.
+
 ## Progress
 
 **Current evidence-based progress: 65.0%** across five registered epics.
