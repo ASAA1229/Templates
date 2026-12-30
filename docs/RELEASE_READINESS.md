@@ -6,7 +6,7 @@
 
 ## Update — 2026-12-30
 
-**Not a full GO:** signed-in journeys and publication approval are open. Version `8b6db16b` was promoted to `main` with owner approval. It is live. Automated tests: 577 passed, 0 failed, 2 skipped. What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-30). Where the gate table below differs, this update is newer.
+**Not a full GO:** signed-in journeys and publication approval are open. Version `da6ac6d0` was promoted to `main` with owner approval. It is live. Automated tests in CI: 626 passed, 0 failed, 1 skipped (34 of them in a browser). What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-30). Where the gate table below differs, this update is newer.
 
 | Gate | State | Evidence |
 |---|---|---|

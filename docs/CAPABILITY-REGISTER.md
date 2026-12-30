@@ -36,7 +36,7 @@ This register is capability-level and complements the epic-level [EPIC_REGISTER.
 | TPL-CAT-05 | Catalogue breadth across all declared divisions and sectors | Backstage org-wide template sets | `catalog/template-coverage.json`: 2 of 12 divisions in progress, 5 of 21 sectors in progress, 10 divisions PLANNED | Missing | No templates for SaaS web apps, mobile, desktop, admin dashboards, design systems, documents, automation/AI, DevOps, business workflows; only one backend starter | P1 | CUS-05, VAL-03 |
 | TPL-CAT-06 | Coverage file reconciled with the library (every listed template exists and is usable, none listed twice, every industry template listed, demo targets met) | Backstage catalog processors | `apps/api/test/generated-checks.test.ts` ("catalogue coverage reconciliation") — added in this change; `professional-services` sector status corrected to IN_PROGRESS | Implemented | — | — | CAT-01 |
 | TPL-CAT-07 | Machine-readable catalogue export (static index for other tools and repos) | Backstage `catalog-info.yaml` | none | Missing | No generated catalogue index file or endpoint for external consumers | P2 | CAT-02 |
-| TPL-CAT-08 | Template preview before generation | GitHub template file browser; Backstage dry-run | `POST /api/generations/preview` returns the file plan, digest and, for static sites, the start page; the wizard shows it in a sandboxed frame before anything is created; `page-preview.test.ts`, web `generation.test.tsx`, E2E `generation.spec.ts` — added on branch `fix-ui-polish`, not released | Implemented | Starters that must be built first (React, API) show the file list only | — | CAT-04 |
+| TPL-CAT-08 | Template preview before generation | GitHub template file browser; Backstage dry-run | `POST /api/generations/preview` returns the file plan, digest and, for static sites, the start page; the wizard shows it in a sandboxed frame before anything is created; `page-preview.test.ts`, web `generation.test.tsx`, E2E `generation.spec.ts` — released 2026-12-30 as `da6ac6d0` | Implemented | Starters that must be built first (React, API) show the file list only | — | CAT-04 |
 
 ### Customization and parameters (CUS)
 
@@ -122,7 +122,7 @@ This register is capability-level and complements the epic-level [EPIC_REGISTER.
 
 **Verified completion (this change):** 34 / 48 = **70.8 %** Implemented; 75.0 % when Partial counts as half ((34 + 4 x 0.5) / 48).
 
-**Update 2026-12-30 (branch `fix-ui-polish`, not released):** TPL-CAT-08 moved from Partial to Implemented: 35 / 48 = 72.9 % Implemented; 76.0 % when Partial counts as half. The 34 / 48 line above is the 2026-12-20 assessment.
+**Update 2026-12-30 (released as `da6ac6d0`):** TPL-CAT-08 moved from Partial to Implemented: 35 / 48 = 72.9 % Implemented; 76.0 % when Partial counts as half. The 34 / 48 line above is the 2026-12-20 assessment.
 
 **Baseline before this change (same 48 rows):** 28 Implemented, 8 Partial, 9 Missing, 1 Planned, 2 Needs Verification: 58.3 % Implemented; 66.7 % with Partial at half. The six rows moved to Implemented by this change are TPL-CAT-06, TPL-VER-04, TPL-VAL-03, TPL-VAL-04, TPL-PUB-05 and TPL-PUB-06.
 
