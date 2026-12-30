@@ -25,6 +25,7 @@ import { buildProjectArchive } from "../export/archive.js";
 import { catalogView } from "../catalog/catalog.js";
 import { snapshot } from "../requirements/requirements.js";
 import { isUsable, TemplateLibrary, type LibraryTemplate } from "./library.js";
+import { startPagePreview } from "./page-preview.js";
 import { GenerationError, projectVariables, type RenderPlan } from "./render.js";
 import { renderWithAdapter } from "./adapters.js";
 import {
@@ -476,6 +477,7 @@ export class GenerationService {
       outputDigest: plan.digest,
       template: { id: template.id, version: template.version, digest: template.digest, kind: template.manifest.kind },
       conflicts: await this.conflicts(input.project.key, outputDir),
+      startPage: startPagePreview(plan.files),
     };
   }
 

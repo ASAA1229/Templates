@@ -24,7 +24,9 @@ import {
   Textarea,
 } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useResource } from "@/lib/hooks";
+import { isManager } from "@/lib/roles";
 import { humanize } from "@/lib/utils";
 import { TemplateLibraryPanel } from "./TemplateLibraryPanel";
 import { ToolsPanel } from "./ToolsPanel";
@@ -40,6 +42,9 @@ export function CatalogPage() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState("");
+  const { owner } = useAuth();
+  const manager = isManager(owner);
   const filters = ["q", "category", "technology", "lifecycle", "kind", "sector"].filter((key) => params.get(key));
   const search = new URLSearchParams(filters.map((key) => [key, params.get(key)!]));
   const catalog = useResource<{ items: CatalogItemView[]; categories: string[] }>(`/catalog?${search}`);
@@ -53,21 +58,34 @@ export function CatalogPage() {
     setParams(next, { replace: true });
   };
 
+  const clearFilters = () => {
+    setQuery("");
+    setParams(new URLSearchParams(), { replace: true });
+  };
+
   return (
     <>
       <PageHeader
         title="Template catalog"
-        description="Private templates, components and imported projects with versioned metadata."
+        description="Ready-made templates and components for new projects."
         breadcrumbs={[{ label: "Dashboard", to: "/" }, { label: "Template catalog" }]}
         actions={
+          manager &&
           !creating && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus aria-hidden="true" /> Register item
-            </Button>
+            <>
+              <Button variant="outline" asChild>
+                <a href="#template-library">
+                  <ShieldCheck aria-hidden="true" /> Approve templates
+                </a>
+              </Button>
+              <Button onClick={() => setCreating(true)}>
+                <Plus aria-hidden="true" /> Register item
+              </Button>
+            </>
           )
         }
       />
-      {creating && (
+      {creating && manager && (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Register catalog item</CardTitle>
@@ -75,8 +93,9 @@ export function CatalogPage() {
           <CardContent>
             <CatalogForm
               onCancel={() => setCreating(false)}
-              onCreated={() => {
+              onCreated={(title) => {
                 setCreating(false);
+                setNotice(`${title} was added to the catalog.`);
                 catalog.reload();
               }}
             />
@@ -84,26 +103,28 @@ export function CatalogPage() {
         </Card>
       )}
 
-      <TemplateLibraryPanel onApproved={catalog.reload} />
-      <ToolsPanel />
-
       <form
         role="search"
-        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_minmax(0,10rem)_minmax(0,10rem)_minmax(0,10rem)_auto] lg:items-end"
+        className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4"
         onSubmit={(event) => {
           event.preventDefault();
           set("q", query.trim());
         }}
       >
-        <div className="space-y-1.5">
-          <Label htmlFor="catalog-search">Search</Label>
-          <Input
-            id="catalog-search"
-            type="search"
-            placeholder="Title, description, tag or technology"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+        <div className="col-span-full flex items-end gap-2">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="catalog-search">Search</Label>
+            <Input
+              id="catalog-search"
+              type="search"
+              placeholder="Title, description, tag or technology"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <Button type="submit">
+            <Search aria-hidden="true" /> Search
+          </Button>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="catalog-category">Category</Label>
@@ -168,11 +189,26 @@ export function CatalogPage() {
             ))}
           </Select>
         </div>
-        <Button type="submit" variant="outline">
-          <Search aria-hidden="true" /> Search
-        </Button>
       </form>
 
+      {notice && (
+        <Alert tone="success" className="mb-4">
+          {notice}
+        </Alert>
+      )}
+      {catalog.state === "ready" && (filters.length > 0 || catalog.data.items.length > 0) && (
+        <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <p role="status">
+            {catalog.data.items.length} {catalog.data.items.length === 1 ? "item" : "items"}
+            {filters.length > 0 ? " found" : ""}
+          </p>
+          {filters.length > 0 && (
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              Clear search and filters
+            </Button>
+          )}
+        </div>
+      )}
       {catalog.state === "loading" && <LoadingState label="Loading catalog" />}
       {catalog.state === "error" && <ErrorState error={catalog.error} onRetry={catalog.reload} />}
       {catalog.state === "ready" &&
@@ -182,33 +218,67 @@ export function CatalogPage() {
             description={
               filters.length
                 ? "Try a different search or filter."
-                : "Register a template or import an existing project to start building your reusable library."
+                : manager
+                  ? "Approve a template from the library below, or register your own item."
+                  : "An administrator approves templates before they appear here. You can still start a project from scratch."
+            }
+            action={
+              filters.length || manager ? undefined : (
+                <Button asChild variant="outline">
+                  <Link to="/projects/new">Start a project</Link>
+                </Button>
+              )
             }
           />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2" aria-label="Catalog items">
             {catalog.data.items.map((item) => (
-              <CatalogCard key={item.id} item={item} onChanged={catalog.reload} />
+              <CatalogCard
+                key={item.id}
+                item={item}
+                manager={manager}
+                onChanged={(message) => {
+                  setNotice(message);
+                  catalog.reload();
+                }}
+              />
             ))}
           </ul>
         ))}
+
+      <div className="mt-10">
+        <TemplateLibraryPanel manager={manager} onApproved={catalog.reload} />
+        <ToolsPanel />
+      </div>
     </>
   );
 }
 
-function CatalogCard({ item, onChanged }: { item: CatalogItemView; onChanged: () => void }) {
+function CatalogCard({
+  item,
+  manager,
+  onChanged,
+}: {
+  item: CatalogItemView;
+  manager: boolean;
+  onChanged: (message: string) => void;
+}) {
   const [error, setError] = useState("");
-  async function patch(body: Record<string, unknown>) {
+  const [busy, setBusy] = useState(false);
+  async function patch(body: Record<string, unknown>, done: string) {
     setError("");
+    setBusy(true);
     try {
       await api(`/catalog/${item.id}`, { method: "PATCH", body: { ...body, expectedVersion: item.rowVersion } });
-      onChanged();
+      onChanged(`${item.title} ${done}`);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Update failed.");
+    } finally {
+      setBusy(false);
     }
   }
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">
@@ -233,7 +303,7 @@ function CatalogCard({ item, onChanged }: { item: CatalogItemView; onChanged: ()
           <Badge key={tag}>#{tag}</Badge>
         ))}
       </div>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <dt>License</dt>
         <dd className="text-foreground">{item.license}</dd>
         <dt>Owner</dt>
@@ -247,20 +317,35 @@ function CatalogCard({ item, onChanged }: { item: CatalogItemView; onChanged: ()
       </dl>
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="mt-auto flex flex-wrap gap-2">
-        {item.trustStatus !== "TRUSTED" && (
+        {manager && item.trustStatus !== "TRUSTED" && (
           <>
             {item.trustStatus === "UNTRUSTED" && (
-              <Button size="sm" variant="outline" onClick={() => void patch({ trustStatus: "UNDER_REVIEW" })}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void patch({ trustStatus: "UNDER_REVIEW" }, "is now under review.")}
+              >
                 <ShieldAlert aria-hidden="true" /> Start review
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => void patch({ trustStatus: "TRUSTED" })}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void patch({ trustStatus: "TRUSTED" }, "is reviewed and trusted.")}
+            >
               <ShieldCheck aria-hidden="true" /> Mark reviewed and trusted
             </Button>
           </>
         )}
-        {item.lifecycle === "DRAFT" && item.trustStatus === "TRUSTED" && (
-          <Button size="sm" variant="outline" onClick={() => void patch({ lifecycle: "ACTIVE" })}>
+        {manager && item.lifecycle === "DRAFT" && item.trustStatus === "TRUSTED" && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void patch({ lifecycle: "ACTIVE" }, "can now be used.")}
+          >
             Activate
           </Button>
         )}
@@ -277,8 +362,15 @@ function CatalogCard({ item, onChanged }: { item: CatalogItemView; onChanged: ()
               </Link>
             </Button>
           )}
-        {item.lifecycle === "ACTIVE" && (
-          <Button size="sm" variant="ghost" onClick={() => void patch({ lifecycle: "DEPRECATED" })}>
+        {manager && item.lifecycle === "ACTIVE" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() =>
+              void patch({ lifecycle: "DEPRECATED" }, "is deprecated and no longer offered for new projects.")
+            }
+          >
             Deprecate
           </Button>
         )}
@@ -287,7 +379,7 @@ function CatalogCard({ item, onChanged }: { item: CatalogItemView; onChanged: ()
   );
 }
 
-function CatalogForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
+function CatalogForm({ onCreated, onCancel }: { onCreated: (title: string) => void; onCancel: () => void }) {
   const [form, setForm] = useState({
     slug: "",
     title: "",
@@ -327,7 +419,7 @@ function CatalogForm({ onCreated, onCancel }: { onCreated: () => void; onCancel:
     setPending(true);
     try {
       await api("/catalog", { method: "POST", body: parsed.data });
-      onCreated();
+      onCreated(parsed.data.title);
     } catch (error) {
       if (error instanceof ApiError) {
         setErrors(error.fields);
@@ -356,7 +448,7 @@ function CatalogForm({ onCreated, onCancel }: { onCreated: () => void; onCancel:
             onChange={(event) => setForm({ ...form, title: event.target.value })}
           />
         </Field>
-        <Field label="Slug" error={errors.slug} hint="Lowercase identifier, e.g. react-starter">
+        <Field label="Slug" error={errors.slug} hint="Short name in lowercase with hyphens, e.g. react-starter">
           <Input
             value={form.slug}
             maxLength={80}
