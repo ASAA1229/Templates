@@ -161,7 +161,7 @@ export function AuthoringPage() {
                 {modes.map(({ id, label, icon: Icon, hint }) => (
                   <label
                     key={id}
-                    className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm ${mode === id ? "border-primary bg-primary/5" : ""} ${id === "ai" && ai.state === "ready" && !aiReady ? "opacity-60" : ""}`}
+                    className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm ${mode === id ? "border-primary bg-primary/5" : ""}`}
                   >
                     <input
                       type="radio"
@@ -173,6 +173,7 @@ export function AuthoringPage() {
                     <span>
                       <span className="flex items-center gap-1 font-medium">
                         <Icon aria-hidden="true" className="size-4" /> {label}
+                        {id === "ai" && ai.state === "ready" && !aiReady && <Badge>Turned off</Badge>}
                       </span>
                       <span className="block text-xs text-muted-foreground">{hint}</span>
                     </span>

@@ -303,7 +303,7 @@ function CatalogCard({
           <Badge key={tag}>#{tag}</Badge>
         ))}
       </div>
-      <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <dt>License</dt>
         <dd className="text-foreground">{item.license}</dd>
         <dt>Owner</dt>
