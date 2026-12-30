@@ -53,6 +53,21 @@ test.describe("project initialization (US-E01, US-E02)", () => {
     const files = page.getByRole("list", { name: "Files to generate" });
     await expect(files.getByText("index.html", { exact: true })).toBeVisible();
     await expect(files.getByText("contact.html")).toBeVisible();
+    // The start page is shown with the entered text before any file exists, in a frame that cannot run scripts.
+    await expect(page.getByTitle("Start page preview")).toHaveAttribute("sandbox", "");
+    await expect(page.frameLocator('iframe[title="Start page preview"]').getByRole("heading", { level: 1 })).toHaveText(
+      "Ship <faster> & safer",
+    );
+    // axe works by running a script in every frame, which the sandbox forbids. Lift it for the scan only, so the
+    // page and the previewed start page are both checked.
+    await page.getByTitle("Start page preview").evaluate((element) => {
+      const frame = element as HTMLIFrameElement;
+      frame.removeAttribute("sandbox");
+      frame.srcdoc = String(frame.srcdoc);
+    });
+    await expect(
+      page.frameLocator('iframe[title="Start page preview"]').getByRole("heading", { level: 1 }),
+    ).toBeVisible();
     await expectAccessible(page);
     await page.getByRole("button", { name: "Generate project" }).click();
 

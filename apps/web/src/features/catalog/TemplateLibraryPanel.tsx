@@ -1,8 +1,19 @@
 import type { CatalogItemView, TemplateSummaryView } from "@asaa/contracts";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { ErrorState, LoadingState } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { ErrorState, Field, LoadingState } from "@/components/common";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  Select,
+} from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 
@@ -10,8 +21,10 @@ import { useResource } from "@/lib/hooks";
  * Locally maintained template content (US-E01). Content becomes usable for
  * generation only after the owner approves it, which pins its digest in the catalog.
  */
-export function TemplateLibraryPanel({ onApproved }: { onApproved: () => void }) {
+export function TemplateLibraryPanel({ manager, onApproved }: { manager: boolean; onApproved: () => void }) {
   const library = useResource<{ templates: TemplateSummaryView[] }>("/templates/library");
+  const [term, setTerm] = useState("");
+  const [show, setShow] = useState<"all" | "waiting" | "approved">("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
@@ -34,14 +47,19 @@ export function TemplateLibraryPanel({ onApproved }: { onApproved: () => void })
   }
 
   const templates = library.data?.templates.filter((template) => template.kind !== "starter") ?? [];
+  const words = term.trim().toLowerCase();
+  const shown = templates.filter(
+    (item) => (show === "all" || item.approved === (show === "approved")) && item.title.toLowerCase().includes(words),
+  );
   const starters = library.data?.templates.filter((template) => template.kind === "starter") ?? [];
   return (
-    <Card className="mb-6">
+    <Card id="template-library" className="mb-6 scroll-mt-20">
       <CardHeader>
-        <CardTitle>Local template library</CardTitle>
+        <CardTitle>Template library</CardTitle>
         <CardDescription>
-          Template content maintained with the platform. Approve a version to add it to the catalog as an active,
-          trusted template; any later change to its files requires approval again.
+          {manager
+            ? "Templates that come with the platform. Approve one to add it to the catalog. If its files change later, it needs approval again."
+            : "Templates that come with the platform. An administrator approves each one before it can be used."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -52,8 +70,32 @@ export function TemplateLibraryPanel({ onApproved }: { onApproved: () => void })
           <p className="text-sm text-muted-foreground">No templates are present in the local library.</p>
         )}
         {templates.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+            <Field label="Find in library">
+              <Input
+                type="search"
+                placeholder="For example restaurant"
+                value={term}
+                onChange={(event) => setTerm(event.target.value)}
+              />
+            </Field>
+            <Field label="Show">
+              <Select value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
+                <option value="all">All ({templates.length})</option>
+                <option value="waiting">Not approved ({templates.filter((item) => !item.approved).length})</option>
+                <option value="approved">Approved ({templates.filter((item) => item.approved).length})</option>
+              </Select>
+            </Field>
+          </div>
+        )}
+        {templates.length > 0 && shown.length === 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            No library template matches. Try another word or show all.
+          </p>
+        )}
+        {shown.length > 0 && (
           <ul className="divide-y rounded-lg border" aria-label="Library templates">
-            {templates.map((template) => (
+            {shown.map((template) => (
               <li
                 key={`${template.id}@${template.version}`}
                 className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
@@ -91,15 +133,17 @@ export function TemplateLibraryPanel({ onApproved }: { onApproved: () => void })
                       <CheckCircle2 aria-hidden="true" className="size-4" /> In catalog
                     </span>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy !== null}
-                      aria-label={`${template.catalogItemId ? "Re-approve" : "Approve"} ${template.title} v${template.version} for project generation`}
-                      onClick={() => void approve(template)}
-                    >
-                      <ShieldCheck aria-hidden="true" /> {template.catalogItemId ? "Re-approve" : "Approve"}
-                    </Button>
+                    manager && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy !== null}
+                        aria-label={`${template.catalogItemId ? "Re-approve" : "Approve"} ${template.title} v${template.version} for project generation`}
+                        onClick={() => void approve(template)}
+                      >
+                        <ShieldCheck aria-hidden="true" /> {template.catalogItemId ? "Re-approve" : "Approve"}
+                      </Button>
+                    )
                   ))}
               </li>
             ))}

@@ -1,6 +1,6 @@
 import type { DraftView, JarvisFeature, JarvisStatusView, TemplateInput } from "@asaa/contracts";
 import { Bot, Plus, Save, Send, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
+import { useUnsavedWarning } from "@/lib/unsaved";
 
 type Manifest = {
   title?: string;
@@ -28,7 +29,35 @@ type Manifest = {
   inputs?: TemplateInput[];
 };
 
-const INPUT_TYPES = ["string", "text", "boolean", "select"] as const;
+const INPUT_TYPES = [
+  { value: "string", label: "Short text" },
+  { value: "text", label: "Long text" },
+  { value: "boolean", label: "Yes or no" },
+  { value: "select", label: "Choice from a list" },
+] as const;
+
+type Section = "settings" | "file" | "manifest";
+const SECTION_LABELS: Record<Section, string> = {
+  settings: "Settings",
+  file: "Source files",
+  manifest: "Manifest (JSON)",
+};
+
+/** Everything the settings form edits; the form restarts only when the saved draft changes one of these. */
+const settingsOf = (manifest: Manifest) =>
+  JSON.stringify([
+    manifest.title,
+    manifest.description,
+    manifest.category,
+    manifest.version,
+    manifest.license?.spdx,
+    manifest.technologies,
+    manifest.inputs,
+  ]);
+
+function UnsavedBadge({ show }: { show: boolean }) {
+  return show ? <Badge tone="warning">Unsaved changes</Badge> : null;
+}
 
 /** Draft editor: visual configuration, source files and the raw manifest all edit the same validated draft (D3.2, D3.3). */
 export function DraftEditor() {
@@ -40,6 +69,15 @@ export function DraftEditor() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState<Record<Section, boolean>>({ settings: false, file: false, manifest: false });
+  const [discarded, setDiscarded] = useState(false);
+  // Bumped after a successful save so that section restarts from what the server stored.
+  const [rounds, setRounds] = useState({ settings: 0, manifest: 0 });
+  const unsaved = (Object.keys(SECTION_LABELS) as Section[]).filter((section) => dirty[section]);
+  useUnsavedWarning(unsaved.length > 0);
+  const markSettings = useCallback((value: boolean) => setDirty((now) => ({ ...now, settings: value })), []);
+  const markFile = useCallback((value: boolean) => setDirty((now) => ({ ...now, file: value })), []);
+  const markManifest = useCallback((value: boolean) => setDirty((now) => ({ ...now, manifest: value })), []);
 
   useEffect(() => {
     if (loaded.state === "ready") setDraft(loaded.data.draft);
@@ -65,6 +103,13 @@ export function DraftEditor() {
     }
   }, []);
 
+  // Leave only once the unsaved flags are cleared, so discarding does not ask a second question.
+  useEffect(() => {
+    if (!discarded) return;
+    if (unsaved.length > 0) setDirty({ settings: false, file: false, manifest: false });
+    else void navigate("/template-authoring");
+  }, [discarded, unsaved.length, navigate]);
+
   if (loaded.state === "loading" || !draft) {
     return loaded.state === "error" ? (
       loaded.error.status === 404 ? (
@@ -80,13 +125,20 @@ export function DraftEditor() {
   const manifest = (draft.manifest ?? {}) as Manifest;
   const locked = draft.status === "SUBMITTED";
   const base = `/templates/authoring/drafts/${draft.id}`;
-  const apply = (next: DraftView | undefined) => next && setDraft(next);
+  const apply = (next: DraftView | undefined) => {
+    if (next) setDraft(next);
+    return next !== undefined;
+  };
+  /** Settings, files and the manifest share one saved draft: ask before a save replaces other unsaved edits. */
+  const mayReplace = (section: "settings" | "manifest") =>
+    !dirty[section] ||
+    window.confirm(`Saving this replaces your unsaved changes in “${SECTION_LABELS[section]}”. Continue?`);
 
   return (
     <>
       <PageHeader
         title={draft.title}
-        description={`${draft.templateId} · v${draft.version} · revision ${draft.revision}`}
+        description={`${draft.templateId} · version ${draft.version} · saved ${draft.revision} ${draft.revision === 1 ? "time" : "times"}`}
         breadcrumbs={[
           { label: "Dashboard", to: "/" },
           { label: "Template authoring", to: "/template-authoring" },
@@ -121,12 +173,14 @@ export function DraftEditor() {
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
         <div className="min-w-0 space-y-6">
           <MetadataForm
-            key={`${draft.id}-${draft.revision}`}
+            key={`${draft.id}-${settingsOf(manifest)}-${rounds.settings}`}
             manifest={manifest}
+            onDirty={markSettings}
             disabled={locked || busy}
             errors={fieldErrors}
-            onSave={async (changes) =>
-              apply(
+            onSave={async (changes) => {
+              if (!mayReplace("manifest")) return;
+              const saved = apply(
                 (
                   await run(
                     () =>
@@ -134,17 +188,21 @@ export function DraftEditor() {
                         method: "PATCH",
                         body: { ...changes, expectedRevision: draft.revision },
                       }),
-                    "Configuration saved.",
+                    "Settings saved.",
                   )
                 )?.draft,
-              )
-            }
+              );
+              if (saved) setRounds((now) => ({ settings: now.settings + 1, manifest: now.manifest + 1 }));
+            }}
           />
           <SourceEditor
             draft={draft}
             disabled={locked || busy}
-            onSave={async (filePath, content) =>
-              apply(
+            onDirty={markFile}
+            onSave={async (filePath, content) => {
+              const adds = !draft.files.some((file) => file.path === filePath);
+              if (adds && !mayReplace("manifest")) return false;
+              return apply(
                 (
                   await run(
                     () =>
@@ -155,10 +213,12 @@ export function DraftEditor() {
                     `Saved ${filePath}.`,
                   )
                 )?.draft,
-              )
-            }
-            onDelete={async (filePath) =>
-              apply(
+              );
+            }}
+            onDelete={async (filePath) => {
+              if (!window.confirm(`Remove ${filePath} from this draft? This cannot be undone.`)) return false;
+              if (!mayReplace("manifest")) return false;
+              return apply(
                 (
                   await run(
                     () =>
@@ -169,15 +229,19 @@ export function DraftEditor() {
                     `Removed ${filePath}.`,
                   )
                 )?.draft,
-              )
-            }
+              );
+            }}
           />
           <ManifestEditor
-            key={`m-${draft.id}-${draft.revision}`}
+            key={`m-${draft.id}-${JSON.stringify(draft.manifest)}-${rounds.manifest}`}
             manifest={draft.manifest}
+            unsaved={dirty.manifest}
+            error={fieldErrors.manifest}
+            onDirty={markManifest}
             disabled={locked || busy}
-            onSave={async (value) =>
-              apply(
+            onSave={async (value) => {
+              if (!mayReplace("settings")) return;
+              const saved = apply(
                 (
                   await run(
                     () =>
@@ -188,8 +252,9 @@ export function DraftEditor() {
                     "Manifest saved.",
                   )
                 )?.draft,
-              )
-            }
+              );
+              if (saved) setRounds((now) => ({ settings: now.settings + 1, manifest: now.manifest + 1 }));
+            }}
             onInvalid={(message) => setError(message)}
           />
         </div>
@@ -197,11 +262,11 @@ export function DraftEditor() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Validation</CardTitle>
+              <CardTitle>Checks</CardTitle>
             </CardHeader>
             <CardContent>
               {draft.problems.length === 0 ? (
-                <p className="text-sm text-success">No problems. This draft can be submitted.</p>
+                <p className="text-sm text-success">No problems found in the saved draft.</p>
               ) : (
                 <ul className="list-disc space-y-1 pl-5 text-sm text-destructive" aria-label="Validation problems">
                   {draft.problems.map((problem) => (
@@ -216,6 +281,7 @@ export function DraftEditor() {
             <SubmitCard
               draft={draft}
               busy={busy}
+              unsaved={unsaved.map((section) => SECTION_LABELS[section])}
               onSubmit={async (confirmations) => {
                 const result = await run(
                   () =>
@@ -230,7 +296,7 @@ export function DraftEditor() {
               onDiscard={async () => {
                 if (!window.confirm("Discard this draft? This cannot be undone.")) return;
                 const done = await run(() => api(base, { method: "DELETE" }).then(() => true));
-                if (done) void navigate("/template-authoring");
+                if (done) setDiscarded(true);
               }}
             />
           )}
@@ -245,9 +311,11 @@ function MetadataForm({
   disabled,
   errors,
   onSave,
+  onDirty,
 }: {
   manifest: Manifest;
   disabled: boolean;
+  onDirty: (dirty: boolean) => void;
   errors: Record<string, string>;
   onSave: (changes: Record<string, unknown>) => Promise<void>;
 }) {
@@ -260,6 +328,11 @@ function MetadataForm({
     (manifest.technologies ?? []).map((tech) => `${tech.name} ${tech.version}`).join("\n"),
   );
   const [inputs, setInputs] = useState<TemplateInput[]>(manifest.inputs ?? []);
+
+  const current = JSON.stringify([title, description, category, version, license, technologies, inputs]);
+  const [initial] = useState(current);
+  const dirty = current !== initial;
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const updateInput = (index: number, patch: Record<string, unknown>) =>
     setInputs((current) =>
@@ -282,8 +355,9 @@ function MetadataForm({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Configuration</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>Settings</CardTitle>
+        <UnsavedBadge show={dirty} />
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -293,10 +367,10 @@ function MetadataForm({
           <Field label="Category" error={errors.category}>
             <Input value={category} disabled={disabled} onChange={(event) => setCategory(event.target.value)} />
           </Field>
-          <Field label="Version" error={errors.version}>
+          <Field label="Version" error={errors.version} hint="Three numbers, for example 1.0.0.">
             <Input value={version} disabled={disabled} onChange={(event) => setVersion(event.target.value)} />
           </Field>
-          <Field label="License (SPDX)" error={errors.license}>
+          <Field label="License" error={errors.license} hint="A short code such as MIT, or UNLICENSED.">
             <Input value={license} disabled={disabled} onChange={(event) => setLicense(event.target.value)} />
           </Field>
         </div>
@@ -316,90 +390,102 @@ function MetadataForm({
         </Field>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold">Inputs (asked when a project is generated)</legend>
+          <legend className="text-sm font-semibold">Questions for the person using this template</legend>
+          <p className="text-xs text-muted-foreground">
+            Each answer can be placed in the files, for example a business name or a colour.
+          </p>
           {errors.inputs && <p className="text-xs text-destructive">{errors.inputs}</p>}
           {inputs.map((input, index) => (
-            <div key={index} className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_8rem_auto]">
-              <Input
-                aria-label={`Input ${index + 1} id`}
-                placeholder="id (for example siteName)"
-                value={input.id}
-                disabled={disabled}
-                onChange={(event) => updateInput(index, { id: event.target.value })}
-              />
-              <Input
-                aria-label={`Input ${index + 1} label`}
-                placeholder="Label"
-                value={input.label}
-                disabled={disabled}
-                onChange={(event) => updateInput(index, { label: event.target.value })}
-              />
-              <Select
-                aria-label={`Input ${index + 1} type`}
-                value={input.type}
-                disabled={disabled}
-                onChange={(event) => {
-                  const type = event.target.value as TemplateInput["type"];
-                  const common = { id: input.id, label: input.label, required: input.required };
-                  setInputs((current) =>
-                    current.map((entry, i) =>
-                      i !== index
-                        ? entry
-                        : type === "select"
-                          ? ({ ...common, type, options: [{ value: "option1", label: "Option 1" }] } as TemplateInput)
-                          : type === "boolean"
-                            ? ({ ...common, type } as TemplateInput)
-                            : type === "text"
-                              ? ({ ...common, type, maxLength: 500 } as TemplateInput)
-                              : ({ ...common, type, format: "text", maxLength: 80 } as TemplateInput),
-                    ),
-                  );
-                }}
-              >
-                {INPUT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </Select>
+            <div
+              key={index}
+              role="group"
+              aria-label={`Question ${index + 1}`}
+              className="grid items-end gap-3 rounded-md border p-3 sm:grid-cols-[1fr_1fr_10rem_auto]"
+            >
+              <Field label="Question">
+                <Input
+                  placeholder="Site name"
+                  value={input.label}
+                  disabled={disabled}
+                  onChange={(event) => updateInput(index, { label: event.target.value })}
+                />
+              </Field>
+              <Field label="Name used in files">
+                <Input
+                  placeholder="siteName"
+                  value={input.id}
+                  disabled={disabled}
+                  onChange={(event) => updateInput(index, { id: event.target.value })}
+                />
+              </Field>
+              <Field label="Answer type">
+                <Select
+                  value={input.type}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const type = event.target.value as TemplateInput["type"];
+                    const common = { id: input.id, label: input.label, required: input.required };
+                    setInputs((current) =>
+                      current.map((entry, i) =>
+                        i !== index
+                          ? entry
+                          : type === "select"
+                            ? ({ ...common, type, options: [{ value: "option1", label: "Option 1" }] } as TemplateInput)
+                            : type === "boolean"
+                              ? ({ ...common, type } as TemplateInput)
+                              : type === "text"
+                                ? ({ ...common, type, maxLength: 500 } as TemplateInput)
+                                : ({ ...common, type, format: "text", maxLength: 80 } as TemplateInput),
+                      ),
+                    );
+                  }}
+                >
+                  {INPUT_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove input ${index + 1}`}
+                aria-label={`Remove question ${index + 1}`}
                 disabled={disabled}
                 onClick={() => setInputs((current) => current.filter((_, i) => i !== index))}
               >
                 <Trash2 aria-hidden="true" />
               </Button>
-              <label className="flex items-center gap-2 text-xs sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm sm:col-span-4">
                 <input
                   type="checkbox"
                   checked={input.required}
                   disabled={disabled}
                   onChange={(event) => updateInput(index, { required: event.target.checked })}
                 />
-                Required
+                An answer is required
               </label>
               {input.type === "select" && (
-                <Input
-                  className="sm:col-span-2"
-                  aria-label={`Input ${index + 1} options`}
-                  placeholder="Options: value:Label, value:Label"
-                  disabled={disabled}
-                  defaultValue={input.options.map((option) => `${option.value}:${option.label}`).join(", ")}
-                  onBlur={(event) =>
-                    updateInput(index, {
-                      options: event.target.value
-                        .split(",")
-                        .map((part) => part.trim())
-                        .filter(Boolean)
-                        .map((part) => {
-                          const [value = "", ...label] = part.split(":");
-                          return { value: value.trim(), label: label.join(":").trim() || value.trim() };
-                        }),
-                    })
-                  }
-                />
+                <div className="sm:col-span-4">
+                  <Field label="Choices" hint="Separate with commas. Use value:Label, for example small:Small shop.">
+                    <Input
+                      disabled={disabled}
+                      defaultValue={input.options.map((option) => `${option.value}:${option.label}`).join(", ")}
+                      onBlur={(event) =>
+                        updateInput(index, {
+                          options: event.target.value
+                            .split(",")
+                            .map((part) => part.trim())
+                            .filter(Boolean)
+                            .map((part) => {
+                              const [value = "", ...label] = part.split(":");
+                              return { value: value.trim(), label: label.join(":").trim() || value.trim() };
+                            }),
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
               )}
             </div>
           ))}
@@ -414,11 +500,11 @@ function MetadataForm({
               ])
             }
           >
-            <Plus aria-hidden="true" /> Add input
+            <Plus aria-hidden="true" /> Add question
           </Button>
         </fieldset>
         <Button disabled={disabled} onClick={save}>
-          <Save aria-hidden="true" /> Save configuration
+          <Save aria-hidden="true" /> Save settings
         </Button>
       </CardContent>
     </Card>
@@ -430,36 +516,58 @@ function SourceEditor({
   disabled,
   onSave,
   onDelete,
+  onDirty,
 }: {
   draft: DraftView;
   disabled: boolean;
-  onSave: (path: string, content: string) => Promise<void>;
-  onDelete: (path: string) => Promise<void>;
+  onSave: (path: string, content: string) => Promise<boolean>;
+  onDelete: (path: string) => Promise<boolean>;
+  onDirty: (dirty: boolean) => void;
 }) {
   const [selected, setSelected] = useState("");
   const [content, setContent] = useState("");
   const [newPath, setNewPath] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(false);
+  // What the server holds for the open file; null for a new file that was never saved.
+  const [stored, setStored] = useState<string | null>("");
+  // Only the latest opened file may fill the editor when several requests overlap.
+  const openRequest = useRef(0);
   const aiFiles = new Set(draft.aiFiles);
+  const dirty = selected !== "" && !loading && !loadError && content !== stored;
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  const mayLeaveFile = () => !dirty || window.confirm(`Discard your unsaved changes to ${selected}?`);
 
   async function open(filePath: string) {
+    if (filePath === selected && !loadError) return;
+    if (!mayLeaveFile()) return;
+    const request = ++openRequest.current;
     setSelected(filePath);
+    setContent("");
+    setStored("");
     setLoadError("");
+    setLoading(true);
     try {
       const { file } = await api<{ file: { content: string } }>(
         `/templates/authoring/drafts/${draft.id}/file?path=${encodeURIComponent(filePath)}`,
       );
+      if (request !== openRequest.current) return;
       setContent(file.content);
+      setStored(file.content);
     } catch (cause) {
-      setContent("");
+      if (request !== openRequest.current) return;
       setLoadError(cause instanceof ApiError ? cause.message : "Could not open the file.");
+    } finally {
+      if (request === openRequest.current) setLoading(false);
     }
   }
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Source files</CardTitle>
+        <UnsavedBadge show={dirty} />
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-[14rem_1fr]">
         <div className="space-y-2">
@@ -468,7 +576,8 @@ function SourceEditor({
               <li key={file.path}>
                 <button
                   type="button"
-                  className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left hover:bg-accent ${selected === file.path ? "bg-accent" : ""}`}
+                  aria-current={selected === file.path ? "true" : undefined}
+                  className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left hover:bg-accent ${selected === file.path ? "border-primary bg-accent font-medium" : "border-border"}`}
                   onClick={() => void open(file.path)}
                 >
                   <span className="truncate">{file.path}</span>
@@ -492,8 +601,16 @@ function SourceEditor({
               disabled={disabled || !newPath.trim()}
               onClick={() => {
                 const next = newPath.trim();
-                setSelected(next);
-                setContent("");
+                if (draft.files.some((file) => file.path === next)) {
+                  void open(next);
+                } else if (mayLeaveFile()) {
+                  openRequest.current += 1;
+                  setSelected(next);
+                  setContent("");
+                  setStored(null);
+                  setLoadError("");
+                  setLoading(false);
+                } else return;
                 setNewPath("");
               }}
             >
@@ -511,11 +628,15 @@ function SourceEditor({
                 className="min-h-64 font-mono text-xs"
                 value={content}
                 spellCheck={false}
-                disabled={disabled}
+                disabled={disabled || loading || loadError !== ""}
                 onChange={(event) => setContent(event.target.value)}
               />
               <div className="flex gap-2">
-                <Button size="sm" disabled={disabled} onClick={() => void onSave(selected, content)}>
+                <Button
+                  size="sm"
+                  disabled={disabled || loading || loadError !== ""}
+                  onClick={() => void onSave(selected, content).then((saved) => saved && setStored(content))}
+                >
                   <Save aria-hidden="true" /> Save file
                 </Button>
                 {draft.files.some((file) => file.path === selected) && (
@@ -523,7 +644,7 @@ function SourceEditor({
                     size="sm"
                     variant="outline"
                     disabled={disabled}
-                    onClick={() => void onDelete(selected).then(() => setSelected(""))}
+                    onClick={() => void onDelete(selected).then((removed) => removed && setSelected(""))}
                   >
                     <Trash2 aria-hidden="true" /> Remove
                   </Button>
@@ -546,21 +667,35 @@ function SourceEditor({
 function ManifestEditor({
   manifest,
   disabled,
+  unsaved,
+  error,
   onSave,
+  onDirty,
   onInvalid,
 }: {
   manifest: unknown;
   disabled: boolean;
+  unsaved: boolean;
+  error?: string;
+  onDirty: (dirty: boolean) => void;
   onSave: (value: unknown) => Promise<void>;
   onInvalid: (message: string) => void;
 }) {
-  const [text, setText] = useState(JSON.stringify(manifest, null, 2));
+  const [initial] = useState(() => JSON.stringify(manifest, null, 2));
+  const [text, setText] = useState(initial);
+  const dirty = text !== initial;
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>Advanced: manifest (JSON)</CardTitle>
+        <UnsavedBadge show={unsaved} />
       </CardHeader>
       <CardContent className="space-y-2">
+        <p className="text-sm text-muted-foreground">
+          The same settings as text, for people who prefer it. Most templates never need this.
+        </p>
+        {error && <Alert tone="danger">{error}</Alert>}
         <Textarea
           aria-label="Manifest JSON"
           className="min-h-64 font-mono text-xs"
@@ -583,9 +718,6 @@ function ManifestEditor({
         >
           <Save aria-hidden="true" /> Save manifest
         </Button>
-        <p className="text-xs text-muted-foreground">
-          Visual and source edits use the same manifest, so changes here appear in the configuration form after saving.
-        </p>
       </CardContent>
     </Card>
   );
@@ -650,11 +782,13 @@ function JarvisAssist({ manifest }: { manifest: unknown }) {
 function SubmitCard({
   draft,
   busy,
+  unsaved,
   onSubmit,
   onDiscard,
 }: {
   draft: DraftView;
   busy: boolean;
+  unsaved: string[];
   onSubmit: (confirmations: Record<string, boolean>) => Promise<void>;
   onDiscard: () => Promise<void>;
 }) {
@@ -662,15 +796,19 @@ function SubmitCard({
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [secretsChecked, setSecretsChecked] = useState(false);
   const [aiReviewed, setAiReviewed] = useState(false);
-  const ready =
-    customerPermission &&
-    rightsConfirmed &&
-    secretsChecked &&
-    (!draft.aiGenerated || aiReviewed) &&
-    draft.problems.length === 0;
+  const confirmed = customerPermission && rightsConfirmed && secretsChecked && (!draft.aiGenerated || aiReviewed);
+  const ready = confirmed && draft.problems.length === 0 && unsaved.length === 0;
+  const waiting =
+    unsaved.length > 0
+      ? `Save or undo your changes first: ${unsaved.join(", ")}.`
+      : draft.problems.length > 0
+        ? "Fix the problems listed under Checks first."
+        : !confirmed
+          ? "Tick every box to submit."
+          : "";
   const box = (label: string, checked: boolean, set: (value: boolean) => void) => (
-    <label className="flex items-start gap-2 text-xs">
-      <input type="checkbox" className="mt-0.5" checked={checked} onChange={(event) => set(event.target.checked)} />
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-1" checked={checked} onChange={(event) => set(event.target.checked)} />
       {label}
     </label>
   );
@@ -704,6 +842,7 @@ function SubmitCard({
             Discard draft
           </Button>
         </div>
+        {waiting && <p className="text-sm font-medium">{waiting}</p>}
         <p className="text-xs text-muted-foreground">
           The template stays a draft until an authorized reviewer publishes it.
         </p>

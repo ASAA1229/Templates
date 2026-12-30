@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, Field, LoadingState, PageHeader, StatusBadge } 
 import { Alert, Badge, Button, Card, CardContent, Input, Select, Textarea } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
+import { useUnsavedWarning } from "@/lib/unsaved";
 import { cn, humanize } from "@/lib/utils";
 import { GenerationDetails } from "./GenerationPanel";
 import { cleanInputValues, defaultInputValues, TemplateInputsForm } from "./TemplateInputsForm";
@@ -44,6 +45,21 @@ interface Options {
   starters: StarterOptionView[];
 }
 
+/** Above this many templates the list gets a search box and a category filter. */
+const FILTER_FROM = 5;
+
+/** Suggested key for a project name: "Clinic booking site" becomes "CLINIC-BOOKING-SITE" (at most 20 characters). */
+export function suggestKey(name: string): string {
+  return name
+    .normalize("NFKD")
+    .toUpperCase()
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^[^A-Z]+/, "")
+    .slice(0, 20)
+    .replace(/-+$/, "");
+}
+
 /** Validate a manifest received from the API before using it to build forms (boundary re-validation). */
 function parseManifest(raw: unknown): { manifest: TemplateManifest | null; problem: string | null } {
   const parsed = templateManifestSchema.safeParse(raw);
@@ -51,6 +67,9 @@ function parseManifest(raw: unknown): { manifest: TemplateManifest | null; probl
     ? { manifest: parsed.data, problem: null }
     : { manifest: null, problem: "This template definition failed validation and cannot be used." };
 }
+
+const versions = (items: { name: string; version: string }[]) =>
+  items.map((item) => `${item.name} ${item.version}`).join(", ");
 
 function Progress({ step }: { step: Step }) {
   const index = STEPS.findIndex((item) => item.id === step);
@@ -145,6 +164,13 @@ export function NewProjectWizard() {
   const [blueprintArchitecture, setBlueprintArchitecture] = useState("single-page-app");
   const [catalogItemId, setCatalogItemId] = useState<string | null>(preselected);
   const [project, setProject] = useState({ key: "", name: "", purpose: "" });
+  // The key follows the name until the person types their own.
+  const [keyEdited, setKeyEdited] = useState(false);
+  const [term, setTerm] = useState("");
+  const [category, setCategory] = useState("");
+  // Bumped when validation fails, to move focus to the first field that needs attention.
+  const [invalidRound, setInvalidRound] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [inputs, setInputs] = useState<TemplateInputValues>({});
   const [requirementsText, setRequirementsText] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -164,9 +190,27 @@ export function NewProjectWizard() {
     headingRef.current?.focus();
   }, [step]);
 
+  useEffect(() => {
+    if (invalidRound > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [invalidRound]);
+
+  useUnsavedWarning(
+    (step === "configure" || step === "review") && Boolean(project.name || project.purpose || requirementsText),
+  );
+
   const starters = options.data?.starters ?? [];
   const templates = options.data?.templates ?? [];
   const selectedTemplate = templates.find((option) => option.catalogItem.id === catalogItemId) ?? null;
+  const categories = [...new Set(templates.map((option) => option.catalogItem.category))].sort();
+  const words = term.trim().toLowerCase();
+  const shownTemplates = templates.filter(
+    ({ catalogItem: item }) =>
+      (!category || item.category === category) &&
+      [item.title, item.description, item.category, ...item.tags, ...item.technologies]
+        .join(" ")
+        .toLowerCase()
+        .includes(words),
+  );
   // Version pinning: released versions of the chosen template (the current release is the default).
   const [pinVersion, setPinVersion] = useState("");
   const releasedVersions = useResource<{ releases: { version: string; status: string }[] }>(
@@ -280,13 +324,16 @@ export function NewProjectWizard() {
       }
     }
     setErrors(next);
-    return Object.keys(next).length === 0;
+    const valid = Object.keys(next).length === 0;
+    if (!valid) setInvalidRound((round) => round + 1);
+    return valid;
   }
 
   function applyServerError(error: ApiError) {
     if (error.status === 400 && Object.keys(error.fields).length > 0) {
       setErrors(error.fields);
       setStep("configure");
+      setInvalidRound((round) => round + 1);
       return;
     }
     setRequestError(error);
@@ -347,7 +394,7 @@ export function NewProjectWizard() {
     <>
       <PageHeader
         title="New project"
-        description="Initialize a project from an approved template or from scratch. Output is generated as an independent folder."
+        description="Pick a starting point, fill in the details, check the result, then create the files."
         breadcrumbs={[
           { label: "Dashboard", to: "/" },
           { label: "Projects", to: "/projects" },
@@ -371,7 +418,7 @@ export function NewProjectWizard() {
               onSelect={() => setMode("TEMPLATE")}
               icon={<LayoutTemplate aria-hidden="true" className="size-4" />}
               title="Start from a template"
-              description="Use an approved, trusted template from your catalog. Its version and content digest are recorded."
+              description="Use a ready-made, approved design from the catalog and fill in your own details."
             />
             <ChoiceCard
               name="start"
@@ -380,7 +427,7 @@ export function NewProjectWizard() {
               onSelect={() => setMode("SCRATCH")}
               icon={<FilePlus2 aria-hidden="true" className="size-4" />}
               title="Start from scratch"
-              description="Pick a project type and technology choices; an approved starter structure is generated."
+              description="Choose the kind of software you want to build and get a clean starting set of files."
             />
           </fieldset>
           <div className="mt-6 flex flex-wrap justify-between gap-2">
@@ -396,10 +443,7 @@ export function NewProjectWizard() {
 
       {options.state === "ready" && step === "source" && mode === "SCRATCH" && (
         <section>
-          {heading(
-            "Choose a project type",
-            "Each type uses an approved starter structure maintained with the platform.",
-          )}
+          {heading("Choose a project type", "Each type comes with a tested starting set of files.")}
           {starters.length === 0 ? (
             <EmptyState title="No starters available" description="The starter library could not be loaded." />
           ) : (
@@ -448,9 +492,7 @@ export function NewProjectWizard() {
                   </select>
                 </Field>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Only starters compatible with this family and architecture are shown.
-              </p>
+              <p className="text-sm text-muted-foreground">Starters that match these two choices:</p>
               <fieldset className="grid gap-3 md:grid-cols-3">
                 <legend className="sr-only">Compatible project starter</legend>
                 {starterBlueprints
@@ -495,43 +537,85 @@ export function NewProjectWizard() {
 
       {options.state === "ready" && step === "source" && mode === "TEMPLATE" && (
         <section>
-          {heading("Choose a template", "Only active, trusted templates with approved content can be used.")}
+          {heading(
+            "Choose a template",
+            "Select one to see what it contains. You can change the text and colours in the next step.",
+          )}
           {templates.length === 0 ? (
             <EmptyState
               title="No templates in your catalog yet"
               description="Approve a template from the local template library in the catalog, or start from scratch."
               action={
-                <Button asChild variant="outline">
-                  <Link to="/catalog">Open template catalog</Link>
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button
+                    onClick={() => {
+                      setMode("SCRATCH");
+                      chooseSource({});
+                    }}
+                  >
+                    Start from scratch
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/catalog">Open template catalog</Link>
+                  </Button>
+                </div>
               }
             />
           ) : (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <fieldset className="space-y-3">
-                <legend className="sr-only">Template</legend>
-                {templates.map((option) => (
-                  <ChoiceCard
-                    key={option.catalogItem.id}
-                    name="template"
-                    value={option.catalogItem.id}
-                    disabled={!option.eligible}
-                    selected={catalogItemId === option.catalogItem.id}
-                    onSelect={() => chooseSource({ templateId: option.catalogItem.id })}
-                    title={option.catalogItem.title}
-                    description={`${option.catalogItem.category} · v${option.catalogItem.version}`}
-                  >
-                    {!option.eligible && (
-                      <span className="block text-xs text-foreground">Not available: {option.reasons.join(" ")}</span>
-                    )}
-                  </ChoiceCard>
-                ))}
-              </fieldset>
-              {selectedTemplate ? (
-                <TemplateDetail option={selectedTemplate} problem={source.problem} manifest={manifest} />
-              ) : (
-                <p className="text-sm text-muted-foreground">Select a template to see its details.</p>
+            <div className="space-y-4">
+              {templates.length >= FILTER_FROM && (
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+                  <Field label="Find a template">
+                    <Input
+                      type="search"
+                      placeholder="For example booking or school"
+                      value={term}
+                      onChange={(event) => setTerm(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Category">
+                    <Select value={category} onChange={(event) => setCategory(event.target.value)}>
+                      <option value="">All categories</option>
+                      {categories.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <p role="status" className="text-sm text-muted-foreground sm:col-span-2">
+                    {shownTemplates.length === 0
+                      ? "No template matches. Try another word or category."
+                      : `Showing ${shownTemplates.length} of ${templates.length} templates.`}
+                  </p>
+                </div>
               )}
+              <div className="grid items-start gap-4 lg:grid-cols-2">
+                <fieldset className="-m-1 max-h-[26rem] space-y-3 overflow-y-auto p-1 lg:max-h-[36rem]">
+                  <legend className="sr-only">Template</legend>
+                  {shownTemplates.map((option) => (
+                    <ChoiceCard
+                      key={option.catalogItem.id}
+                      name="template"
+                      value={option.catalogItem.id}
+                      disabled={!option.eligible}
+                      selected={catalogItemId === option.catalogItem.id}
+                      onSelect={() => chooseSource({ templateId: option.catalogItem.id })}
+                      title={option.catalogItem.title}
+                      description={`${option.catalogItem.category} · v${option.catalogItem.version}`}
+                    >
+                      {!option.eligible && (
+                        <span className="block text-xs text-foreground">Not available: {option.reasons.join(" ")}</span>
+                      )}
+                    </ChoiceCard>
+                  ))}
+                </fieldset>
+                {selectedTemplate ? (
+                  <TemplateDetail option={selectedTemplate} problem={source.problem} manifest={manifest} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Select a template to see its details.</p>
+                )}
+              </div>
             </div>
           )}
           <StepNav
@@ -544,8 +628,9 @@ export function NewProjectWizard() {
 
       {step === "configure" && manifest && (
         <section>
-          {heading("Configure the project", `Settings for ${manifest.title} v${manifest.version}.`)}
+          {heading("Configure the project", `Your details for ${manifest.title}, version ${manifest.version}.`)}
           <form
+            ref={formRef}
             noValidate
             className="space-y-6"
             onSubmit={(event) => {
@@ -558,25 +643,35 @@ export function NewProjectWizard() {
             )}
             <Card>
               <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
+                <Field label="Project name" error={projectError("name")}>
+                  <Input
+                    value={project.name}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setProject({ ...project, name: next, key: keyEdited ? project.key : suggestKey(next) });
+                    }}
+                  />
+                </Field>
                 <Field
                   label="Project key"
-                  hint="2–20 letters, digits or hyphens. Also names the output folder."
+                  hint="A short code, also used as the folder name. Suggested from the name; you can change it."
                   error={projectError("key")}
                 >
                   <Input
                     autoComplete="off"
                     value={project.key}
-                    onChange={(event) => setProject({ ...project, key: event.target.value.toUpperCase() })}
-                  />
-                </Field>
-                <Field label="Project name" error={projectError("name")}>
-                  <Input
-                    value={project.name}
-                    onChange={(event) => setProject({ ...project, name: event.target.value })}
+                    onChange={(event) => {
+                      setKeyEdited(event.target.value !== "");
+                      setProject({ ...project, key: event.target.value.toUpperCase() });
+                    }}
                   />
                 </Field>
                 <div className="sm:col-span-2">
-                  <Field label="Purpose" error={projectError("purpose")}>
+                  <Field
+                    label="Purpose"
+                    hint="Optional. One or two sentences on what it is for."
+                    error={projectError("purpose")}
+                  >
                     <Textarea
                       rows={2}
                       value={project.purpose}
@@ -589,7 +684,7 @@ export function NewProjectWizard() {
             {mode === "TEMPLATE" && pinnable.length > 1 && (
               <Field
                 label="Template version"
-                hint="Pin an earlier released version. The form below follows the current release; the server validates against the pinned version."
+                hint="Keep the current version unless you need an older one. The questions below are for the current version."
               >
                 <Select
                   value={pinVersion || selectedTemplate?.catalogItem.version || ""}
@@ -604,66 +699,41 @@ export function NewProjectWizard() {
                 </Select>
               </Field>
             )}
-            <section aria-labelledby="selected-blueprint" className="space-y-3">
-              <div>
-                <h3 id="selected-blueprint" className="font-semibold">
-                  Selected project blueprint
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  This versioned blueprint determines the compatible generator and project structure.
-                </p>
-              </div>
-              {selectedBlueprint ? (
+            {selectedBlueprint && (
+              <section aria-labelledby="selected-blueprint" className="space-y-3">
+                <div>
+                  <h3 id="selected-blueprint" className="font-semibold">
+                    Selected project blueprint
+                  </h3>
+                  <p className="text-sm text-muted-foreground">What this starter is built with.</p>
+                </div>
                 <Card>
-                  <CardContent className="grid gap-3 pt-5 text-sm sm:grid-cols-2">
-                    <div>
-                      <p className="text-muted-foreground">Project family</p>
-                      <p className="font-medium">{humanize(selectedBlueprint.family)}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Architecture</p>
-                      <p className="font-medium">{humanize(selectedBlueprint.architecture)}</p>
-                    </div>
+                  <CardContent className="grid gap-3 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     {(
                       [
-                        ["Runtimes", selectedBlueprint.runtimes],
-                        ["Languages", selectedBlueprint.languages],
-                        ["Frameworks", selectedBlueprint.frameworks],
-                        ["Databases", selectedBlueprint.databases],
-                        ["APIs", selectedBlueprint.apis],
-                        ["Infrastructure", selectedBlueprint.infrastructure],
+                        ["Project family", humanize(selectedBlueprint.family)],
+                        ["Architecture", humanize(selectedBlueprint.architecture)],
+                        ["Runtimes", versions(selectedBlueprint.runtimes)],
+                        ["Languages", versions(selectedBlueprint.languages)],
+                        ["Frameworks", versions(selectedBlueprint.frameworks)],
+                        ["Databases", versions(selectedBlueprint.databases)],
+                        ["APIs", versions(selectedBlueprint.apis)],
+                        ["Infrastructure", versions(selectedBlueprint.infrastructure)],
+                        ["Package manager", selectedBlueprint.packageManager ?? ""],
+                        ["Supported operating systems", selectedBlueprint.operatingSystems.map(humanize).join(", ")],
                       ] as const
-                    ).map(([label, values]) => (
-                      <div key={label}>
-                        <p className="text-muted-foreground">{label}</p>
-                        <p className="font-medium">
-                          {values.length
-                            ? values.map((item) => `${item.name} ${item.version}`).join(", ")
-                            : "Not specified"}
-                        </p>
-                      </div>
-                    ))}
-                    <div>
-                      <p className="text-muted-foreground">Package manager</p>
-                      <p className="font-medium">{selectedBlueprint.packageManager ?? "Not specified"}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted-foreground">Supported operating systems</p>
-                      <p className="font-medium">
-                        {selectedBlueprint.operatingSystems.length
-                          ? selectedBlueprint.operatingSystems.map(humanize).join(", ")
-                          : "Not specified"}
-                      </p>
-                    </div>
+                    )
+                      .filter(([, value]) => value)
+                      .map(([label, value]) => (
+                        <div key={label}>
+                          <p className="text-muted-foreground">{label}</p>
+                          <p className="font-medium">{value}</p>
+                        </div>
+                      ))}
                   </CardContent>
                 </Card>
-              ) : (
-                <Alert tone="warning">
-                  This source predates structured project blueprints. Generation will use its legacy manifest and
-                  registered adapter compatibility instead.
-                </Alert>
-              )}
-            </section>
+              </section>
+            )}
             <section aria-labelledby="template-settings" className="space-y-3">
               <h3 id="template-settings" className="font-semibold">
                 {mode === "TEMPLATE" ? "Template settings" : "Technology choices"}
@@ -697,7 +767,10 @@ export function NewProjectWizard() {
 
       {step === "review" && manifest && preview && (
         <section>
-          {heading("Review before generating", "Nothing has been written yet. This is exactly what will be generated.")}
+          {heading(
+            "Review before generating",
+            "Nothing has been created yet. Check the details, then create the project.",
+          )}
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardContent className="pt-5">
@@ -710,14 +783,12 @@ export function NewProjectWizard() {
                   <dd>
                     {manifest.title} · {preview.template.id}@{preview.template.version}
                   </dd>
-                  <dt className="text-muted-foreground">Project blueprint</dt>
-                  <dd>
-                    {selectedBlueprint
-                      ? `${humanize(selectedBlueprint.family)} · ${humanize(selectedBlueprint.architecture)}`
-                      : "Legacy source — no structured blueprint"}
-                  </dd>
                   {selectedBlueprint && (
                     <>
+                      <dt className="text-muted-foreground">Project blueprint</dt>
+                      <dd>
+                        {humanize(selectedBlueprint.family)} · {humanize(selectedBlueprint.architecture)}
+                      </dd>
                       <dt className="text-muted-foreground">Runtime / language</dt>
                       <dd>
                         {[...selectedBlueprint.runtimes, ...selectedBlueprint.languages]
@@ -728,8 +799,8 @@ export function NewProjectWizard() {
                       <dd>{selectedBlueprint.packageManager ?? "Not specified"}</dd>
                     </>
                   )}
-                  <dt className="text-muted-foreground">Output folder</dt>
-                  <dd className="font-mono text-xs">{preview.outputDir}</dd>
+                  <dt className="text-muted-foreground">Folder</dt>
+                  <dd className="font-mono text-xs leading-5">{preview.outputDir}</dd>
                   <dt className="text-muted-foreground">Size</dt>
                   <dd>
                     {preview.files.length} files · {(preview.totalBytes / 1024).toFixed(1)} KB
@@ -739,7 +810,7 @@ export function NewProjectWizard() {
                   {manifest.inputs.map((input) => (
                     <div key={input.id} className="contents">
                       <dt className="text-muted-foreground">{input.label}</dt>
-                      <dd className="break-all">
+                      <dd className="[overflow-wrap:anywhere]">
                         {typeof inputs[input.id] === "boolean"
                           ? inputs[input.id]
                             ? "Yes"
@@ -758,7 +829,9 @@ export function NewProjectWizard() {
                   {preview.files.map((file) => (
                     <li key={file.path} className="flex justify-between gap-2">
                       <span className="break-all">{file.path}</span>
-                      <span className="shrink-0 text-muted-foreground">{file.bytes} B</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {file.bytes < 1024 ? `${file.bytes} B` : `${(file.bytes / 1024).toFixed(1)} KB`}
+                      </span>
                     </li>
                   ))}
                   {preview.directories.map((dir) => (
@@ -770,6 +843,7 @@ export function NewProjectWizard() {
               </CardContent>
             </Card>
           </div>
+          {preview.startPage && <StartPagePreview html={preview.startPage} />}
           {preview.conflicts.length > 0 && (
             <Alert tone="warning" className="mt-4">
               <strong className="block">Resolve these before generating:</strong>
@@ -804,7 +878,8 @@ export function NewProjectWizard() {
           )}
           {pending && (
             <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Validating, rendering and writing files…
+              <Loader2 aria-hidden="true" className="size-4 animate-spin" /> Creating the files. This usually takes a
+              few seconds.
             </div>
           )}
           {!pending && requestError && (
@@ -836,6 +911,31 @@ export function NewProjectWizard() {
         </section>
       )}
     </>
+  );
+}
+
+/**
+ * Shows the start page before the project exists. The frame is fully sandboxed (no scripts, forms, popups or access
+ * to this app) and the document carries its own policy that blocks every network request.
+ */
+function StartPagePreview({ html }: { html: string }) {
+  return (
+    <Card className="mt-4">
+      <CardContent className="space-y-3 pt-5">
+        <div>
+          <h3 className="font-semibold">Start page preview</h3>
+          <p className="text-sm text-muted-foreground">
+            With your text and colours. Links, buttons and animations do not work in the preview.
+          </p>
+        </div>
+        <iframe
+          title="Start page preview"
+          sandbox=""
+          srcDoc={html}
+          className="h-[32rem] w-full rounded-lg border border-input bg-white"
+        />
+      </CardContent>
+    </Card>
   );
 }
 
@@ -894,8 +994,6 @@ function TemplateDetail({
           </dd>
           <dt className="text-muted-foreground">License</dt>
           <dd>{manifest?.license.spdx ?? item.license}</dd>
-          <dt className="text-muted-foreground">Trust</dt>
-          <dd>{humanize(item.trustStatus)}</dd>
           <dt className="text-muted-foreground">Maintainer</dt>
           <dd>{manifest?.provenance.maintainer ?? item.ownership}</dd>
           <dt className="text-muted-foreground">Content digest</dt>

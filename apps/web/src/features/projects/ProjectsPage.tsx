@@ -57,6 +57,13 @@ export function ProjectsPage() {
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>New project</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Records a project and its requirements without creating files. To create the files too, use{" "}
+              <Link to="/projects/new" className="text-primary underline underline-offset-4">
+                a template or starter
+              </Link>
+              .
+            </p>
           </CardHeader>
           <CardContent>
             <ProjectForm
@@ -149,7 +156,8 @@ export function ProjectsPage() {
                     <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{project.purpose}</p>
                   )}
                   <p className="mt-3 text-xs text-muted-foreground">
-                    {project.requirementCount ?? 0} requirement(s) · updated {formatDateTime(project.updatedAt)}
+                    {project.requirementCount ?? 0} {project.requirementCount === 1 ? "requirement" : "requirements"} ·
+                    updated {formatDateTime(project.updatedAt)}
                   </p>
                 </Link>
               </li>

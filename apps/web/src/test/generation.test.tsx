@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -346,5 +346,58 @@ describe("new project wizard", () => {
     await user.click(screen.getByRole("button", { name: /Retry generation/ }));
     expect(bodyOf(`/generations/${GENERATION.id}/retry`)).toEqual({ expectedVersion: 2 });
     expect(await screen.findByRole("button", { name: /Verify reproducibility/ })).toBeInTheDocument();
+  });
+
+  it("finds templates by word and category, and shows the start page before creating anything", async () => {
+    const user = userEvent.setup();
+    const extra = ["Clinic booking", "School site", "Cafe menu", "Shop"].map((title, index) => ({
+      ...OPTIONS.templates[0]!,
+      catalogItem: catalogItem(`33333333-3333-4333-8333-33333333333${index}`, title, {
+        category: title === "Clinic booking" ? "Healthcare" : "Business",
+      }),
+    }));
+    const page = "<!doctype html><html><head></head><body><h1>Hi</h1></body></html>";
+    handler = (url) => {
+      if (url.includes("/auth/session")) return { status: 200, body: { owner: OWNER } };
+      if (url.includes("/templates/options"))
+        return { status: 200, body: { ...OPTIONS, templates: [...OPTIONS.templates, ...extra] } };
+      if (url.includes("/generations/preview"))
+        return {
+          status: 200,
+          body: {
+            preview: {
+              blueprint: null,
+              outputDir: "hill-ecole",
+              files: [{ path: "index.html", bytes: 60 }],
+              directories: [],
+              totalBytes: 60,
+              outputDigest: "c".repeat(64),
+              template: { id: "landing-page", version: "1.0.0", digest: "a".repeat(64), kind: "template" },
+              conflicts: [],
+              startPage: page,
+            },
+          },
+        };
+      return { status: 200, body: { releases: [] } };
+    };
+    renderApp("/projects/new?template=" + ELIGIBLE_ID);
+    await user.type(await screen.findByLabelText("Find a template"), "clinic");
+    expect(screen.getByRole("radio", { name: /Clinic booking/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /School site/ })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Category"), "Business");
+    expect(screen.getByText("No template matches. Try another word or category.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Continue/ }));
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.getByLabelText("Project name")).toHaveFocus();
+    await user.type(screen.getByLabelText("Project name"), "Hill École");
+    expect(screen.getByLabelText("Project key")).toHaveValue("HILL-ECOLE");
+    await user.type(screen.getByLabelText("Headline (required)"), "Hello");
+    fireEvent.change(screen.getByLabelText("Colour picker"), { target: { value: "#0f766e" } });
+    expect(screen.getByLabelText("Accent colour")).toHaveValue("#0f766e");
+    await user.click(screen.getByRole("button", { name: "Review" }));
+    const frame = await screen.findByTitle("Start page preview");
+    expect(frame).toHaveAttribute("sandbox", "");
+    expect(frame).toHaveAttribute("srcdoc", page);
   });
 });

@@ -1,5 +1,5 @@
 import type { TemplateInput, TemplateInputValues } from "@asaa/contracts";
-import { useId } from "react";
+import { useId, type ComponentProps } from "react";
 import { Field } from "@/components/common";
 import { Input, Label, Select, Textarea } from "@/components/ui";
 
@@ -57,6 +57,22 @@ function BooleanField({
         </div>
       </div>
       {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+/** Colour text field with a picker beside it; both edit the same #rrggbb value. */
+function ColorInput({ value, onChange, ...props }: Omit<ComponentProps<typeof Input>, "value"> & { value: string }) {
+  return (
+    <div className="flex gap-2">
+      <input
+        type="color"
+        aria-label="Colour picker"
+        className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1"
+        value={/^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "#000000"}
+        onChange={onChange}
+      />
+      <Input {...props} value={value} onChange={onChange} />
     </div>
   );
 }
@@ -122,6 +138,19 @@ export function TemplateInputsForm({
                 />
               </Field>
             </div>
+          );
+        }
+        if (input.format === "color") {
+          return (
+            <Field key={input.id} label={label} hint={input.description} error={error}>
+              <ColorInput
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={input.maxLength}
+                value={String(values[input.id] ?? "")}
+                onChange={(event) => set(input.id, event.target.value)}
+              />
+            </Field>
           );
         }
         return (
