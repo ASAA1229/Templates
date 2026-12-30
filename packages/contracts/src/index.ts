@@ -890,6 +890,8 @@ export interface GenerationPreviewView {
   template: { id: string; version: string; digest: string; kind: (typeof TEMPLATE_KINDS)[number] };
   /** Problems that would stop generation right now (duplicate key, existing output folder). */
   conflicts: string[];
+  /** Start page of a static site as one self-contained document, or null when there is nothing to show yet. */
+  startPage: string | null;
 }
 
 export interface GenerationView {

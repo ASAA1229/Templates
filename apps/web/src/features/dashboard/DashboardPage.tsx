@@ -3,21 +3,27 @@ import { AlertTriangle, FolderPlus } from "lucide-react";
 import { Link } from "react-router";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { activityLabel } from "@/lib/activity";
 import { useAuth } from "@/lib/auth";
 import { useResource } from "@/lib/hooks";
+import { isManager } from "@/lib/roles";
 import { formatDateTime, humanize } from "@/lib/utils";
 
-function Metric({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return (
-    <Card>
-      <CardHeader className="pb-1">
-        <CardDescription>{label}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p className="text-3xl font-semibold tabular-nums">{value}</p>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
+function Metric({ label, value, hint, to }: { label: string; value: number; hint?: string; to?: string }) {
+  const content = (
+    <>
+      <span className="block text-sm text-muted-foreground">{label}</span>
+      <span className="block text-3xl font-semibold tabular-nums">{value}</span>
+      {hint && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}
+    </>
+  );
+  const box = "block h-full rounded-xl border bg-card p-4 shadow-sm sm:p-5";
+  return to ? (
+    <Link to={to} className={`${box} transition-colors hover:border-primary/60 hover:bg-accent/40`}>
+      {content}
+    </Link>
+  ) : (
+    <div className={box}>{content}</div>
   );
 }
 
@@ -54,9 +60,10 @@ export function DashboardPage() {
               }
             />
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Metric
               label="Active projects"
+              to="/projects"
               value={dashboard.data.projects.total}
               hint={`${dashboard.data.projects.archived} archived`}
             />
@@ -64,10 +71,11 @@ export function DashboardPage() {
             <Metric
               label="Missing verification"
               value={dashboard.data.requirements.missingVerification}
-              hint="Developed or later without passing test evidence"
+              hint="Built, but no passing test recorded"
             />
             <Metric
               label="Catalog items"
+              to="/catalog"
               value={dashboard.data.catalog.total}
               hint={`${dashboard.data.catalog.untrusted} awaiting review`}
             />
@@ -133,18 +141,20 @@ export function DashboardPage() {
                 <ul className="divide-y">
                   {dashboard.data.recentActivity.map((event) => (
                     <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                      <span className="font-medium">{humanize(event.action.replace(/\./g, " "))}</span>
+                      <span className="font-medium">{activityLabel(event.action)}</span>
                       <span className="flex items-center gap-2 text-muted-foreground">
-                        <StatusBadge value={event.outcome} />
+                        {event.outcome !== "SUCCESS" && <StatusBadge value={event.outcome} />}
                         <time dateTime={event.at}>{formatDateTime(event.at)}</time>
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-              <Link to="/audit" className="mt-3 inline-block text-sm text-primary hover:underline">
-                View full audit log
-              </Link>
+              {isManager(owner) && (
+                <Link to="/audit" className="mt-3 inline-block text-sm text-primary hover:underline">
+                  View full audit log
+                </Link>
+              )}
             </CardContent>
           </Card>
         </div>

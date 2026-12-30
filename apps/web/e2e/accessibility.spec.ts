@@ -51,11 +51,34 @@ test.describe("accessibility sweep (RG-09)", () => {
       "/team",
       "/access-requests",
       "/template-submissions",
+      "/template-authoring",
+      "/template-releases",
+      "/catalog/taxonomy",
       "/this-route-does-not-exist",
     ]) {
       await page.goto(route);
       await scan(route);
     }
+
+    // Draft editor with a question row and unsaved changes.
+    const created = await page.request.post("/api/templates/authoring/drafts", {
+      headers: { "x-requested-with": "asaa-templates" },
+      data: {
+        mode: "blank",
+        slug: unique("a11y-").toLowerCase(),
+        title: "Event page",
+        category: "Events",
+        description: "",
+      },
+    });
+    expect(created.status()).toBe(201);
+    const { draft } = (await created.json()) as { draft: { id: string } };
+    await page.goto(`/template-authoring/${draft.id}`);
+    await page.getByRole("button", { name: "Add question" }).click();
+    await page.getByRole("button", { name: "README.md" }).click();
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    await scan("draft editor (unsaved question)");
+    page.once("dialog", (dialog) => void dialog.accept());
 
     // Interactive states: forms open, validation errors shown, search results.
     await page.goto("/projects");

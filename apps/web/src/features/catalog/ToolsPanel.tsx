@@ -23,8 +23,8 @@ export function ToolsPanel() {
       <CardHeader>
         <CardTitle>Tools</CardTitle>
         <CardDescription>
-          Offline utilities maintained with the platform. Each download is a ZIP with a SHA256SUMS file; verify the
-          archive digest shown here before running anything on a server.
+          Utilities you download and run on your own computer or server. Before running one, compare the downloaded file
+          with the SHA-256 code shown here.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

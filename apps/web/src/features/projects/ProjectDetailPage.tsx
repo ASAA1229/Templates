@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { activityLabel } from "@/lib/activity";
 import { ApiError, api } from "@/lib/api";
 import { useResource } from "@/lib/hooks";
 import { formatDateTime, humanize } from "@/lib/utils";
@@ -257,7 +258,7 @@ export function ProjectDetailPage() {
               <ol className="space-y-2 text-sm">
                 {history.map((event) => (
                   <li key={event.id}>
-                    <span className="font-medium">{humanize(event.action.replace("project.", ""))}</span>
+                    <span className="font-medium">{activityLabel(event.action)}</span>
                     <span className="block text-xs text-muted-foreground">{formatDateTime(event.at)}</span>
                   </li>
                 ))}
