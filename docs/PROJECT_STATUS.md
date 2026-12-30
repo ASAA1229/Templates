@@ -11,12 +11,12 @@ This is the current status. Older sections below are kept as history. Results co
 
 | Measure | Result |
 |---|---|
-| Release on `main` | `8b6db16b`; later commits change only documentation and one organization check |
+| Release on `main` | `da6ac6d0` (2026-12-30); later commits change documentation only |
 | Live on | API on Render, web on Vercel |
-| Automated tests | 577 passed, 0 failed, 2 skipped |
+| Automated tests | In CI on the release: 592 passed, 1 skipped; browser and accessibility tests 34 passed; 0 failed |
 | Coverage | API 87% of statements and 77% of branches; web 37% from unit tests |
-| CI | CI 52539253176 (no job skipped): all passed |
-| Features | 34 implemented with passing tests, 4 partly built, 2 built but awaiting verification, 7 not built, 1 planned (48 rows) |
+| CI | CI 52719574812: all passed |
+| Features | 35 implemented with passing tests, 3 partly built, 2 built but awaiting verification, 7 not built, 1 planned (48 rows) |
 
 ### Finalised
 
@@ -30,6 +30,7 @@ On `main`, covered by checks, and confirmed working where it runs.
 
 On `main` with passing automated tests. Not yet confirmed by use on the live system.
 
+- Released 2026-12-30: the new-project wizard shows the start page of a static site with the chosen text and colours before anything is created; the catalog lists templates first; employees no longer see actions the server refuses. Saving a file in the draft editor wiped unsaved settings; fixed.
 - Catalogue taxonomy rules, package certification and archive integrity.
 - Release rollback, generated-project update rollback and version compatibility rules.
 - Browser and accessibility tests in CI.
@@ -44,7 +45,7 @@ On `main` with passing automated tests. Not yet confirmed by use on the live sys
 
 ### Not implemented or not complete
 
-- 7 missing and 1 planned capability, and the unfinished parts of 4 more.
+- 7 missing and 1 planned capability, and the unfinished parts of 3 more.
 
 ## Progress
 
