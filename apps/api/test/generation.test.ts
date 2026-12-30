@@ -208,6 +208,8 @@ describe("start from scratch (US-E02)", () => {
       blueprint: { family: "web-app", architecture: "single-page-app" },
     });
     expect(preview.body.preview.files.map((f: { path: string }) => f.path)).toContain("package.json");
+    // A React app has to be built first, so there is no start page to show.
+    expect(preview.body.preview.startPage).toBeNull();
     expect(await h.ctx.prisma.project.count()).toBe(0);
     expect(await readdir(output).catch(() => [])).toEqual([]);
   });

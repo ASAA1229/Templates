@@ -2,6 +2,7 @@ import type { AuditEventView } from "@asaa/contracts";
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from "@/components/common";
 import { Button, Label, Select } from "@/components/ui";
+import { activityLabel } from "@/lib/activity";
 import { ApiError, api } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export function AuditPage() {
     <>
       <PageHeader
         title="Audit log"
-        description="Append-only record of sign-ins, changes and denied actions."
+        description="Every sign-in, change and blocked action. Entries cannot be edited or removed."
         breadcrumbs={[{ label: "Dashboard", to: "/" }, { label: "Audit log" }]}
       />
       <div className="mb-4 max-w-xs space-y-1.5">
@@ -87,7 +88,10 @@ export function AuditPage() {
                     <td className="px-4 py-2 whitespace-nowrap">
                       <time dateTime={event.at}>{formatDateTime(event.at)}</time>
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs">{event.action}</td>
+                    <td className="px-4 py-2">
+                      <span className="block font-medium">{activityLabel(event.action)}</span>
+                      <span className="block font-mono text-xs text-muted-foreground">{event.action}</span>
+                    </td>
                     <td className="px-4 py-2">{event.actorType.toLowerCase()}</td>
                     <td className="px-4 py-2 text-xs text-muted-foreground">
                       {event.targetType ? `${event.targetType}` : "—"}

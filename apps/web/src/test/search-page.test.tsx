@@ -74,7 +74,7 @@ describe("SearchPage", () => {
     renderPage();
 
     await user.type(screen.getByLabelText("Search terms"), "portal");
-    await user.selectOptions(screen.getByLabelText("Module"), "PROJECT");
+    await user.selectOptions(screen.getByLabelText("Search in"), "PROJECT");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     expect(await screen.findByRole("link", { name: "Portal workspace" })).toBeInTheDocument();

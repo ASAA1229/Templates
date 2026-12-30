@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -13,7 +14,9 @@ import {
   Label,
   Select,
 } from "@/components/ui";
+import { PageHeader } from "@/components/common";
 import { api } from "@/lib/api";
+import { humanize } from "@/lib/utils";
 
 type SearchType = "PROJECT" | "REQUIREMENT" | "CATALOG";
 type ProjectStatus = "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED";
@@ -61,11 +64,17 @@ interface SavedSearch {
 }
 
 const TYPE_OPTIONS: { value: "ALL" | SearchType; label: string }[] = [
-  { value: "ALL", label: "All modules" },
+  { value: "ALL", label: "Everything" },
   { value: "PROJECT", label: "Projects" },
   { value: "REQUIREMENT", label: "Requirements" },
   { value: "CATALOG", label: "Catalog" },
 ];
+
+const TYPE_NAMES: Record<SearchType, string> = {
+  PROJECT: "Project",
+  REQUIREMENT: "Requirement",
+  CATALOG: "Template",
+};
 
 function toFilters(params: URLSearchParams): SearchFilters {
   const rawType = params.get("types");
@@ -149,6 +158,22 @@ export function SearchPage() {
       });
     return () => controller.abort();
   }, [paramsKey]);
+
+  const activeFilters = [
+    initialFilters.projectStatus,
+    initialFilters.requirementStatus,
+    initialFilters.catalogCategory,
+  ].filter(Boolean).length;
+  const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
+
+  function clearFilters() {
+    setProjectStatus("");
+    setRequirementStatus("");
+    setCatalogCategory("");
+    const params = new URLSearchParams(paramsKey);
+    for (const key of ["projectStatus", "requirementStatus", "catalogCategory", "page"]) params.delete(key);
+    setSearchParams(params);
+  }
 
   function makeParams(nextPage = 1) {
     const params = new URLSearchParams();
@@ -259,38 +284,30 @@ export function SearchPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        <p className="text-sm font-medium text-primary">Discovery</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Advanced search</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Search projects, requirements and approved catalog metadata with owner-scoped filters.
-        </p>
-      </header>
+      <PageHeader
+        title="Advanced search"
+        description="Find projects, requirements and templates you have access to."
+        breadcrumbs={[{ label: "Dashboard", to: "/" }, { label: "Advanced search" }]}
+      />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Search criteria</CardTitle>
-          <CardDescription>
-            Filters are applied on the server. Opening a result still uses the destination's normal authorization
-            checks.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           <form className="space-y-4" onSubmit={submit}>
-            <div className="space-y-2">
-              <Label htmlFor="advanced-query">Search terms</Label>
-              <Input
-                id="advanced-query"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                minLength={2}
-                maxLength={80}
-                placeholder="Search projects, requirements or templates"
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
               <div className="space-y-2">
-                <Label htmlFor="search-type">Module</Label>
+                <Label htmlFor="advanced-query">Search terms</Label>
+                <Input
+                  id="advanced-query"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  minLength={2}
+                  maxLength={80}
+                  placeholder="Search projects, requirements or templates"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="search-type">Search in</Label>
                 <Select
                   id="search-type"
                   value={type}
@@ -303,125 +320,97 @@ export function SearchPage() {
                   ))}
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="project-status">Project status</Label>
-                <Select
-                  id="project-status"
-                  value={projectStatus}
-                  onChange={(event) => setProjectStatus(event.target.value)}
-                >
-                  <option value="">Any status</option>
-                  <option value="PLANNING">Planning</option>
-                  <option value="ACTIVE">Active</option>
-                  <option value="ON_HOLD">On hold</option>
-                  <option value="COMPLETED">Completed</option>
-                </Select>
+              <Button type="submit" disabled={loading}>
+                <Search aria-hidden="true" /> Search
+              </Button>
+            </div>
+            <details open={filtersOpen} onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
+              <summary className="w-fit cursor-pointer text-sm font-medium text-primary">
+                Filters and sorting{activeFilters > 0 ? ` (${activeFilters} active)` : ""}
+              </summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="project-status">Project status</Label>
+                  <Select
+                    id="project-status"
+                    value={projectStatus}
+                    onChange={(event) => setProjectStatus(event.target.value)}
+                  >
+                    <option value="">Any status</option>
+                    <option value="PLANNING">Planning</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="ON_HOLD">On hold</option>
+                    <option value="COMPLETED">Completed</option>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="requirement-status">Requirement status</Label>
+                  <Select
+                    id="requirement-status"
+                    value={requirementStatus}
+                    onChange={(event) => setRequirementStatus(event.target.value)}
+                  >
+                    <option value="">Any status</option>
+                    {["DRAFT", "READY", "IN_DEVELOPMENT", "DEVELOPED", "BUILT", "TESTED", "RELEASED"].map((value) => (
+                      <option key={value} value={value}>
+                        {humanize(value)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="catalog-category">Catalog category</Label>
+                  <Input
+                    id="catalog-category"
+                    value={catalogCategory}
+                    onChange={(event) => setCatalogCategory(event.target.value)}
+                    maxLength={80}
+                    placeholder="e.g. Website"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sort-by">Sort by</Label>
+                  <Select
+                    id="sort-by"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value as SearchFilters["sortBy"])}
+                  >
+                    <option value="updatedAt">Last updated</option>
+                    <option value="title">Title</option>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="sort-order">Order</Label>
+                  <Select
+                    id="sort-order"
+                    value={sortOrder}
+                    onChange={(event) => setSortOrder(event.target.value as SearchFilters["sortOrder"])}
+                  >
+                    <option value="desc">{sortBy === "title" ? "Z to A" : "Newest first"}</option>
+                    <option value="asc">{sortBy === "title" ? "A to Z" : "Oldest first"}</option>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="requirement-status">Requirement status</Label>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Label htmlFor="page-size">Results per page</Label>
                 <Select
-                  id="requirement-status"
-                  value={requirementStatus}
-                  onChange={(event) => setRequirementStatus(event.target.value)}
+                  id="page-size"
+                  className="w-24"
+                  value={pageSize}
+                  onChange={(event) => setPageSize(event.target.value)}
                 >
-                  <option value="">Any status</option>
-                  {["DRAFT", "READY", "IN_DEVELOPMENT", "DEVELOPED", "BUILT", "TESTED", "RELEASED"].map((value) => (
+                  {[10, 20, 50].map((value) => (
                     <option key={value} value={value}>
-                      {value.replaceAll("_", " ")}
+                      {value}
                     </option>
                   ))}
                 </Select>
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="catalog-category">Catalog category</Label>
-                <Input
-                  id="catalog-category"
-                  value={catalogCategory}
-                  onChange={(event) => setCatalogCategory(event.target.value)}
-                  maxLength={80}
-                  placeholder="e.g. Website"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sort-by">Sort by</Label>
-                <Select
-                  id="sort-by"
-                  value={sortBy}
-                  onChange={(event) => setSortBy(event.target.value as SearchFilters["sortBy"])}
-                >
-                  <option value="updatedAt">Recently updated</option>
-                  <option value="title">Title</option>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sort-order">Sort direction</Label>
-                <Select
-                  id="sort-order"
-                  value={sortOrder}
-                  onChange={(event) => setSortOrder(event.target.value as SearchFilters["sortOrder"])}
-                >
-                  <option value="desc">Descending</option>
-                  <option value="asc">Ascending</option>
-                </Select>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={loading}>
-                Search
-              </Button>
-              <Label htmlFor="page-size" className="text-muted-foreground">
-                Results per page
-              </Label>
-              <Select
-                id="page-size"
-                className="w-24"
-                value={pageSize}
-                onChange={(event) => setPageSize(event.target.value)}
-              >
-                {[10, 20, 50].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            </details>
           </form>
-        </CardContent>
-      </Card>
-
-      {savedError && <Alert tone="danger">{savedError}</Alert>}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Saved searches</CardTitle>
-          <CardDescription>Personal to this owner account; they are never shared automatically.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {saved.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No saved searches yet.</p>
-          ) : (
-            saved.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
-                <div>
-                  <p className="text-sm font-medium">{item.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    "{item.query}" · {item.filters.types.join(", ")}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => applySaved(item)}>
-                    Load
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void renameSaved(item)}>
-                    Rename
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => void deleteSaved(item)}>
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            ))
-          )}
         </CardContent>
       </Card>
 
@@ -438,7 +427,7 @@ export function SearchPage() {
               <div>
                 <CardTitle>Results</CardTitle>
                 <CardDescription>
-                  {data.total} matching records for "{data.query}"
+                  {data.total} {data.total === 1 ? "match" : "matches"} for “{data.query}”
                 </CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -456,29 +445,32 @@ export function SearchPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {data.facets.statuses.length > 0 && (
-              <p className="text-xs text-muted-foreground">Statuses: {data.facets.statuses.join(" · ")}</p>
-            )}
-            {data.facets.categories.length > 0 && (
-              <p className="text-xs text-muted-foreground">Categories: {data.facets.categories.join(" · ")}</p>
-            )}
             {data.truncated && (
-              <Alert tone="warning">
-                The result set reached the current search cap. Narrow the filters to see more precise results.
-              </Alert>
+              <Alert tone="warning">There are more matches than can be shown. Add a filter to narrow them down.</Alert>
             )}
             {data.results.length === 0 ? (
-              <p className="py-6 text-sm text-muted-foreground">No results match these filters.</p>
+              <div className="space-y-3 py-6 text-sm">
+                <p className="text-muted-foreground">
+                  Nothing matches. Check the spelling, use fewer words
+                  {activeFilters > 0 ? ", or clear the filters" : ""}.
+                </p>
+                {activeFilters > 0 && (
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                )}
+              </div>
             ) : (
               <ul className="divide-y">
                 {data.results.map((item) => (
-                  <li key={item.type + item.id} className="py-3">
-                    <Link to={item.href} className="font-medium text-primary hover:underline">
-                      {item.title}
-                    </Link>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {item.type.toLowerCase()} · {item.subtitle}
-                    </p>
+                  <li key={item.type + item.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
+                    <div className="min-w-0">
+                      <Link to={item.href} className="font-medium text-primary hover:underline">
+                        {item.title}
+                      </Link>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.subtitle}</p>
+                    </div>
+                    <Badge tone={item.type === "PROJECT" ? "info" : "neutral"}>{TYPE_NAMES[item.type]}</Badge>
                   </li>
                 ))}
               </ul>
@@ -499,31 +491,74 @@ export function SearchPage() {
               >
                 {saving ? "Saving…" : "Save search"}
               </Button>
-              <span className="ml-auto text-xs text-muted-foreground">Page {data.page}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.page <= 1}
-                onClick={() => setSearchParams(makeParams(data.page - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!data.hasMore}
-                onClick={() => setSearchParams(makeParams(data.page + 1))}
-              >
-                Next
-              </Button>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Page {data.page}</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={data.page <= 1}
+                  onClick={() => setSearchParams(makeParams(data.page - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!data.hasMore}
+                  onClick={() => setSearchParams(makeParams(data.page + 1))}
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
       )}
 
       {!data && !loading && !error && (
-        <p className="text-sm text-muted-foreground">Enter a search term to explore your workspace.</p>
+        <p className="text-sm text-muted-foreground">Type at least two letters above, then choose Search.</p>
       )}
+
+      {savedError && <Alert tone="danger">{savedError}</Alert>}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Saved searches</CardTitle>
+          <CardDescription>Only you can see these.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {saved.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              None yet. Run a search, then give it a name under the results to keep it.
+            </p>
+          ) : (
+            saved.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3">
+                <div>
+                  <p className="text-sm font-medium">{item.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    "{item.query}" ·{" "}
+                    {item.filters.types.length === 3
+                      ? "Everything"
+                      : item.filters.types.map((value) => TYPE_NAMES[value]).join(", ")}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => applySaved(item)}>
+                    Run
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => void renameSaved(item)}>
+                    Rename
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => void deleteSaved(item)}>
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
